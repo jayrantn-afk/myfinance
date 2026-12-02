@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>杰冉宇宙營收表 V3.80</title>
+    <title>杰冉宇宙營收表 V3.81</title>
     <link rel="icon" href="favicon.png?v=2" type="image/png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -772,8 +772,6 @@
         .ce-item-row input.pct { padding: 0 6px; }
         .ce-item-row input:focus { border-color: #1D1D1F; }
         .ce-item-row.bad input.pct { border-color: #D32F2F; color: #D32F2F; background: #FFF5F5; }
-        .ce-item-row input.pc-auto { background: #F4F5F7; color: var(--mid); cursor: default; }
-        .ce-item-row input.pct.warn { border-color: #D32F2F; color: #D32F2F; background: #FFF5F5; font-weight: 900; }
         #mainTable td.split-warn { background: #FFF0F0 !important; }
         #mainTable td.split-warn input { color: #D32F2F !important; font-weight: 900 !important; }
         .split-warn-badge { align-items: center; gap: 4px; padding: 3px 10px; border-radius: 50px; background: #FDECEC; color: #D32F2F; font-weight: 900; cursor: pointer; white-space: nowrap; }
@@ -1113,7 +1111,7 @@
         <div id="addon-modal-sub" style="font-size:12px; color:var(--mid); font-weight:700; margin-top:4px; text-align:left;"></div>
 
         <div class="ce-section">
-            <div class="ce-sec-head"><b>細項</b><span>每一項可以有自己的負責人跟分潤 %，公司％會自動算成剩下的</span></div>
+            <div class="ce-sec-head"><b>細項</b><span>每一項可以有自己的負責人跟分潤 %</span></div>
             <div class="ce-item-head"><span>項目</span><span>金額（未稅）</span><span>誰做</span><span>公司%</span><span>老闆%</span><span>夥伴%</span><span></span></div>
             <div id="ce-item-list"></div>
             <button class="addon-add" onclick="ceAddItem()">＋ 新增細項</button>
@@ -4813,48 +4811,30 @@ function toggleDoneFlag(r) {
 window.toggleDoneFlag = toggleDoneFlag;
 
 // ---------- 追加費用：案件明細上的小標籤＋編輯視窗 ----------
-// V3.73 分潤檢查：只指派杰 → 老闆 70%、夥伴 5%；只指派魏 → 老闆 5%、夥伴 70%；兩個都有或都沒有就不檢查
-// V3.74 只檢查 2026 年 9 月以後的案子（之前用的是舊比例）；還沒填交件日的新案子也會檢查
-// V3.80 夥伴 11 月離職，只檢查 2026 年 9～10 月的案子；11 月以後、還沒填日期的都不檢查
-const SPLIT_RULE_FROM = '2026-09';
-const SPLIT_RULE_TO = '2026-10';
-function splitRuleApplies(ym) {
-    const m = String(ym || '').match(/^(\d{4})-(\d{1,2})/);
-    if (!m) return false;
-    const k = `${m[1]}-${m[2].padStart(2, '0')}`;
-    return k >= SPLIT_RULE_FROM && k <= SPLIT_RULE_TO;
-}
-function splitRule(assign) {
-    const a = String(assign || '');
-    const c = a.includes('杰'), w = a.includes('魏');
-    if (c && !w) return { who: '杰', pb: 70, pp: 5 };
-    if (w && !c) return { who: '魏', pb: 5, pp: 70 };
-    return null;
-}
-function splitMismatch(assign, pb, pp) {
-    const rule = splitRule(assign);
-    if (!rule) return null;
-    const badB = String(pb ?? '').trim() === '' || Math.abs(addonNum(pb) - rule.pb) >= 0.01;
-    // V3.77 夥伴已離職：夥伴% 不再檢查，填 0 或其他數字都可以
-    const badP = false;
-    return (badB || badP) ? { rule, badB, badP } : null;
-}
+// V3.81 分潤檢查只看一件事：公司％＋老闆％＋夥伴％ 加起來是不是 100。不限定任何比例
+// 未稅額是 0 的免費案子不檢查；有細項的案子看每一項各自加起來是不是 100
+function pctSumOk(pc, pb, pp) { return Math.abs(addonNum(pc) + addonNum(pb) + addonNum(pp) - 100) < 0.01; }
+function pctSumText(pc, pb, pp) { return String(+(addonNum(pc) + addonNum(pb) + addonNum(pp)).toFixed(2)); }
 function refreshSplitCheck(r) {
     const tr = document.getElementById(`r${r}`);
-    const bEl = document.getElementById(`r${r}c15`), pEl = document.getElementById(`r${r}c16`);
-    if (!tr || !bEl || !pEl) return;
+    const els = [14, 15, 16].map(c => document.getElementById(`r${r}c${c}`));
+    if (!tr || els.some(el => !el)) return;
     const d = getRowData(r);
     const hasData = !!(d[1] || d[2] || d[3] || d[9]);
-    const usesItems = itemList(d).length > 0;
-    const ym = (document.getElementById(`r${r}c0`) || {}).value || d[0];
-    const m = (hasData && !usesItems && splitRuleApplies(ym)) ? splitMismatch((document.getElementById(`r${r}c22`) || {}).value, bEl.value, pEl.value) : null;
-    const bTd = bEl.closest('td'), pTd = pEl.closest('td');
-    bTd.classList.toggle('split-warn', !!(m && m.badB));
-    pTd.classList.toggle('split-warn', !!(m && m.badP));
-    tr.classList.toggle('has-split-warn', !!m);
-    const tip = m ? `指派${m.rule.who}：老闆應該是 ${m.rule.pb}%` : '';
-    bTd.title = m && m.badB ? tip : '';
-    pTd.title = m && m.badP ? tip : '';
+    const net = rowNet(d);
+    let bad = false, tip = '';
+    if (hasData && net !== 0) {
+        const items = itemList(d);
+        if (items.length) {
+            const wrong = items.filter(it => !pctSumOk(it.pc, it.pb, it.pp));
+            if (wrong.length) { bad = true; tip = `細項的 % 加起來不是 100：\n${wrong.map(it => `・${it.name}：${pctSumText(it.pc, it.pb, it.pp)}%`).join('\n')}\n點案名旁的標籤去改`; }
+        } else if (!pctSumOk(els[0].value, els[1].value, els[2].value)) {
+            bad = true;
+            tip = `公司＋老闆＋夥伴 加起來是 ${pctSumText(els[0].value, els[1].value, els[2].value)}%，要剛好 100%`;
+        }
+    }
+    els.forEach(el => { const td = el.closest('td'); td.classList.toggle('split-warn', bad); td.title = bad ? tip : ''; });
+    tr.classList.toggle('has-split-warn', bad);
     clearTimeout(window._splitCountTimer);
     window._splitCountTimer = setTimeout(updateSplitWarnBadge, 300);
 }
@@ -4863,7 +4843,7 @@ function updateSplitWarnBadge() {
     if (!badge) return;
     const n = document.querySelectorAll('#tb tr.has-split-warn').length;
     badge.style.display = n ? 'inline-flex' : 'none';
-    badge.textContent = `⚠ 分潤要確認 ${n} 筆`;
+    badge.textContent = `⚠ % 加起來不是 100：${n} 筆`;
 }
 function jumpToSplitWarn() {
     const rows = [...document.querySelectorAll('#tb tr.has-split-warn')].filter(tr => tr.style.display !== 'none');
@@ -4877,7 +4857,7 @@ function jumpToSplitWarn() {
     const target = tr.querySelector('td.split-warn input');
     if (target) target.focus({ preventScroll: true });
 }
-Object.assign(window, { splitRule, splitMismatch, refreshSplitCheck, updateSplitWarnBadge, jumpToSplitWarn });
+Object.assign(window, { refreshSplitCheck, updateSplitWarnBadge, jumpToSplitWarn });
 
 function refreshAddonChip(r) {
     const chip = document.getElementById(`r${r}addon`);
@@ -4941,45 +4921,30 @@ function openAddonEditor(r) {
 function renderCeItems() {
     const lines = window._addonDraft.lines;
     document.getElementById('ce-item-list').innerHTML = lines.map((it, i) => {
-        it.pc = String(cePcAuto(it));
-        const bad = (String(it.name).trim() || String(it.amount).trim()) && (addonNum(it.pb) + addonNum(it.pp) > 100);
-        const sm = ((String(it.name).trim() || String(it.amount).trim()) && ceRuleApplies()) ? splitMismatch(it.assign, it.pb, it.pp) : null;
+        const bad = (String(it.name).trim() || String(it.amount).trim()) && !pctSumOk(it.pc, it.pb, it.pp);
         return `
-        <div class="ce-item-row ${bad ? 'bad' : ''}" ${sm ? `title="指派${sm.rule.who}：老闆應該是 ${sm.rule.pb}%"` : ''}>
+        <div class="ce-item-row ${bad ? 'bad' : ''}" ${bad ? `title="三個 % 加起來是 ${pctSumText(it.pc, it.pb, it.pp)}%，要剛好 100%"` : ''}>
             <input type="text" value="${qtEsc(it.name)}" oninput="window._addonDraft.lines[${i}].name=this.value">
             <input type="number" class="num" value="${qtEsc(it.amount)}" onwheel="this.blur()" oninput="window._addonDraft.lines[${i}].amount=this.value; updateAddonSum()">
             <div class="ce-assign">
                 <span class="assign-badge ${it.assign.includes('杰') ? 'active-chiu' : ''}" onclick="ceToggleAssign(${i}, '杰')">杰</span>
                 <span class="assign-badge ${it.assign.includes('魏') ? 'active-wei' : ''}" onclick="ceToggleAssign(${i}, '魏')">魏</span>
             </div>
-            <input type="number" class="num pct pc-auto" value="${qtEsc(it.pc)}" readonly tabindex="-1" title="公司％＝100－老闆％－夥伴％，會自動算">
-            <input type="number" class="num pct ${sm && sm.badB ? 'warn' : ''}" value="${qtEsc(it.pb)}" onwheel="this.blur()" oninput="cePct(${i}, 'pb', this.value)">
-            <input type="number" class="num pct ${sm && sm.badP ? 'warn' : ''}" value="${qtEsc(it.pp)}" onwheel="this.blur()" oninput="cePct(${i}, 'pp', this.value)">
+            <input type="number" class="num pct" value="${qtEsc(it.pc)}" onwheel="this.blur()" oninput="cePct(${i}, 'pc', this.value)">
+            <input type="number" class="num pct" value="${qtEsc(it.pb)}" onwheel="this.blur()" oninput="cePct(${i}, 'pb', this.value)">
+            <input type="number" class="num pct" value="${qtEsc(it.pp)}" onwheel="this.blur()" oninput="cePct(${i}, 'pp', this.value)">
             <button onclick="ceRemoveItem(${i})" title="刪除這項">✕</button>
         </div>`;
     }).join('') || `<div class="addon-empty">沒有細項，這個案子就照原本「未稅額」和整筆的 % 計算</div>`;
     updateAddonSum();
 }
-function ceRuleApplies() {
-    const r = window._addonDraft && window._addonDraft.r;
-    if (r == null) return true;
-    return splitRuleApplies((document.getElementById(`r${r}c0`) || {}).value || getRowData(r)[0]);
-}
-// V3.78 細項的公司％改成自動算（100－老闆－夥伴），夥伴填 0 剩下的就歸公司，不會再整列標紅
-function cePcAuto(it) { return +(100 - addonNum(it.pb) - addonNum(it.pp)).toFixed(2); }
 function cePct(i, key, v) {
     window._addonDraft.lines[i][key] = v;
     const it = window._addonDraft.lines[i];
-    it.pc = String(cePcAuto(it));
-    const bad = (String(it.name).trim() || String(it.amount).trim()) && (addonNum(it.pb) + addonNum(it.pp) > 100);
+    const bad = (String(it.name).trim() || String(it.amount).trim()) && !pctSumOk(it.pc, it.pb, it.pp);
     const rowEl = document.querySelectorAll('#ce-item-list .ce-item-row')[i];
     rowEl.classList.toggle('bad', !!bad);
-    rowEl.querySelector('input.pc-auto').value = it.pc;
-    const sm = ((String(it.name).trim() || String(it.amount).trim()) && ceRuleApplies()) ? splitMismatch(it.assign, it.pb, it.pp) : null;
-    const pcts = rowEl.querySelectorAll('input.pct');
-    pcts[1].classList.toggle('warn', !!(sm && sm.badB));
-    pcts[2].classList.toggle('warn', !!(sm && sm.badP));
-    rowEl.title = sm ? `指派${sm.rule.who}：老闆應該是 ${sm.rule.pb}%` : '';
+    rowEl.title = bad ? `三個 % 加起來是 ${pctSumText(it.pc, it.pb, it.pp)}%，要剛好 100%` : '';
     updateAddonSum();
 }
 function ceToggleAssign(i, who) {
@@ -5065,8 +5030,6 @@ async function saveAddonEditor() {
         const it = lines[i];
         if (!String(it.name).trim()) { await uiAlert(`第 ${i + 1} 個細項沒有填名稱。`); return; }
         if (String(it.amount).trim() === '' || isNaN(parseFloat(it.amount))) { await uiAlert(`「${it.name}」沒有填金額。`); return; }
-        if (addonNum(it.pb) + addonNum(it.pp) > 100) { await uiAlert(`「${it.name}」的 老闆％＋夥伴％ 超過 100 了。`); return; }
-        it.pc = String(cePcAuto(it));
     }
     const adds = draft.items.filter(a => String(a.desc).trim() || String(a.amount).trim());
     if (adds.some(a => !String(a.desc).trim())) { await uiAlert("每一筆追加都要填「說明」，客戶才知道這筆是什麼費用。"); return; }
