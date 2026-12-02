@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>杰冉宇宙營收表 V3.77</title>
+    <title>杰冉宇宙營收表 V3.78</title>
     <link rel="icon" href="favicon.png?v=2" type="image/png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -772,6 +772,7 @@
         .ce-item-row input.pct { padding: 0 6px; }
         .ce-item-row input:focus { border-color: #1D1D1F; }
         .ce-item-row.bad input.pct { border-color: #D32F2F; color: #D32F2F; background: #FFF5F5; }
+        .ce-item-row input.pc-auto { background: #F4F5F7; color: var(--mid); cursor: default; }
         .ce-item-row input.pct.warn { border-color: #D32F2F; color: #D32F2F; background: #FFF5F5; font-weight: 900; }
         #mainTable td.split-warn { background: #FFF0F0 !important; }
         #mainTable td.split-warn input { color: #D32F2F !important; font-weight: 900 !important; }
@@ -1112,7 +1113,7 @@
         <div id="addon-modal-sub" style="font-size:12px; color:var(--mid); font-weight:700; margin-top:4px; text-align:left;"></div>
 
         <div class="ce-section">
-            <div class="ce-sec-head"><b>細項</b><span>每一項可以有自己的負責人跟分潤 %，未稅額會自動加總</span></div>
+            <div class="ce-sec-head"><b>細項</b><span>每一項可以有自己的負責人跟分潤 %，公司％會自動算成剩下的</span></div>
             <div class="ce-item-head"><span>項目</span><span>金額（未稅）</span><span>誰做</span><span>公司%</span><span>老闆%</span><span>夥伴%</span><span></span></div>
             <div id="ce-item-list"></div>
             <button class="addon-add" onclick="ceAddItem()">＋ 新增細項</button>
@@ -4937,8 +4938,8 @@ function openAddonEditor(r) {
 function renderCeItems() {
     const lines = window._addonDraft.lines;
     document.getElementById('ce-item-list').innerHTML = lines.map((it, i) => {
-        const sumPct = addonNum(it.pc) + addonNum(it.pb) + addonNum(it.pp);
-        const bad = (String(it.name).trim() || String(it.amount).trim()) && Math.abs(sumPct - 100) >= 0.01;
+        it.pc = String(cePcAuto(it));
+        const bad = (String(it.name).trim() || String(it.amount).trim()) && (addonNum(it.pb) + addonNum(it.pp) > 100);
         const sm = ((String(it.name).trim() || String(it.amount).trim()) && ceRuleApplies()) ? splitMismatch(it.assign, it.pb, it.pp) : null;
         return `
         <div class="ce-item-row ${bad ? 'bad' : ''}" ${sm ? `title="指派${sm.rule.who}：老闆應該是 ${sm.rule.pb}%"` : ''}>
@@ -4948,7 +4949,7 @@ function renderCeItems() {
                 <span class="assign-badge ${it.assign.includes('杰') ? 'active-chiu' : ''}" onclick="ceToggleAssign(${i}, '杰')">杰</span>
                 <span class="assign-badge ${it.assign.includes('魏') ? 'active-wei' : ''}" onclick="ceToggleAssign(${i}, '魏')">魏</span>
             </div>
-            <input type="number" class="num pct" value="${qtEsc(it.pc)}" onwheel="this.blur()" oninput="cePct(${i}, 'pc', this.value)">
+            <input type="number" class="num pct pc-auto" value="${qtEsc(it.pc)}" readonly tabindex="-1" title="公司％＝100－老闆％－夥伴％，會自動算">
             <input type="number" class="num pct ${sm && sm.badB ? 'warn' : ''}" value="${qtEsc(it.pb)}" onwheel="this.blur()" oninput="cePct(${i}, 'pb', this.value)">
             <input type="number" class="num pct ${sm && sm.badP ? 'warn' : ''}" value="${qtEsc(it.pp)}" onwheel="this.blur()" oninput="cePct(${i}, 'pp', this.value)">
             <button onclick="ceRemoveItem(${i})" title="刪除這項">✕</button>
@@ -4961,12 +4962,16 @@ function ceRuleApplies() {
     if (r == null) return true;
     return splitRuleApplies((document.getElementById(`r${r}c0`) || {}).value || getRowData(r)[0]);
 }
+// V3.78 細項的公司％改成自動算（100－老闆－夥伴），夥伴填 0 剩下的就歸公司，不會再整列標紅
+function cePcAuto(it) { return +(100 - addonNum(it.pb) - addonNum(it.pp)).toFixed(2); }
 function cePct(i, key, v) {
     window._addonDraft.lines[i][key] = v;
     const it = window._addonDraft.lines[i];
-    const bad = (String(it.name).trim() || String(it.amount).trim()) && Math.abs(addonNum(it.pc) + addonNum(it.pb) + addonNum(it.pp) - 100) >= 0.01;
+    it.pc = String(cePcAuto(it));
+    const bad = (String(it.name).trim() || String(it.amount).trim()) && (addonNum(it.pb) + addonNum(it.pp) > 100);
     const rowEl = document.querySelectorAll('#ce-item-list .ce-item-row')[i];
     rowEl.classList.toggle('bad', !!bad);
+    rowEl.querySelector('input.pc-auto').value = it.pc;
     const sm = ((String(it.name).trim() || String(it.amount).trim()) && ceRuleApplies()) ? splitMismatch(it.assign, it.pb, it.pp) : null;
     const pcts = rowEl.querySelectorAll('input.pct');
     pcts[1].classList.toggle('warn', !!(sm && sm.badB));
@@ -5057,8 +5062,8 @@ async function saveAddonEditor() {
         const it = lines[i];
         if (!String(it.name).trim()) { await uiAlert(`第 ${i + 1} 個細項沒有填名稱。`); return; }
         if (String(it.amount).trim() === '' || isNaN(parseFloat(it.amount))) { await uiAlert(`「${it.name}」沒有填金額。`); return; }
-        const sum = addonNum(it.pc) + addonNum(it.pb) + addonNum(it.pp);
-        if (Math.abs(sum - 100) >= 0.01) { await uiAlert(`「${it.name}」的 公司％＋老闆％＋夥伴％ 要剛好 100，現在是 ${+sum.toFixed(2)}。`); return; }
+        if (addonNum(it.pb) + addonNum(it.pp) > 100) { await uiAlert(`「${it.name}」的 老闆％＋夥伴％ 超過 100 了。`); return; }
+        it.pc = String(cePcAuto(it));
     }
     const adds = draft.items.filter(a => String(a.desc).trim() || String(a.amount).trim());
     if (adds.some(a => !String(a.desc).trim())) { await uiAlert("每一筆追加都要填「說明」，客戶才知道這筆是什麼費用。"); return; }
