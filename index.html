@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>杰冉宇宙營收表 V3.76</title>
+    <title>杰冉宇宙營收表 V3.77</title>
     <link rel="icon" href="favicon.png?v=2" type="image/png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -4831,7 +4831,8 @@ function splitMismatch(assign, pb, pp) {
     const rule = splitRule(assign);
     if (!rule) return null;
     const badB = String(pb ?? '').trim() === '' || Math.abs(addonNum(pb) - rule.pb) >= 0.01;
-    const badP = String(pp ?? '').trim() === '' || Math.abs(addonNum(pp) - rule.pp) >= 0.01;
+    // V3.77 夥伴已離職：夥伴% 不再檢查，填 0 或其他數字都可以
+    const badP = false;
     return (badB || badP) ? { rule, badB, badP } : null;
 }
 function refreshSplitCheck(r) {
@@ -4847,7 +4848,7 @@ function refreshSplitCheck(r) {
     bTd.classList.toggle('split-warn', !!(m && m.badB));
     pTd.classList.toggle('split-warn', !!(m && m.badP));
     tr.classList.toggle('has-split-warn', !!m);
-    const tip = m ? `指派${m.rule.who}：老闆應該是 ${m.rule.pb}%、夥伴應該是 ${m.rule.pp}%` : '';
+    const tip = m ? `指派${m.rule.who}：老闆應該是 ${m.rule.pb}%` : '';
     bTd.title = m && m.badB ? tip : '';
     pTd.title = m && m.badP ? tip : '';
     clearTimeout(window._splitCountTimer);
@@ -4940,7 +4941,7 @@ function renderCeItems() {
         const bad = (String(it.name).trim() || String(it.amount).trim()) && Math.abs(sumPct - 100) >= 0.01;
         const sm = ((String(it.name).trim() || String(it.amount).trim()) && ceRuleApplies()) ? splitMismatch(it.assign, it.pb, it.pp) : null;
         return `
-        <div class="ce-item-row ${bad ? 'bad' : ''}" ${sm ? `title="指派${sm.rule.who}：老闆應該是 ${sm.rule.pb}%、夥伴應該是 ${sm.rule.pp}%"` : ''}>
+        <div class="ce-item-row ${bad ? 'bad' : ''}" ${sm ? `title="指派${sm.rule.who}：老闆應該是 ${sm.rule.pb}%"` : ''}>
             <input type="text" value="${qtEsc(it.name)}" oninput="window._addonDraft.lines[${i}].name=this.value">
             <input type="number" class="num" value="${qtEsc(it.amount)}" onwheel="this.blur()" oninput="window._addonDraft.lines[${i}].amount=this.value; updateAddonSum()">
             <div class="ce-assign">
@@ -4970,7 +4971,7 @@ function cePct(i, key, v) {
     const pcts = rowEl.querySelectorAll('input.pct');
     pcts[1].classList.toggle('warn', !!(sm && sm.badB));
     pcts[2].classList.toggle('warn', !!(sm && sm.badP));
-    rowEl.title = sm ? `指派${sm.rule.who}：老闆應該是 ${sm.rule.pb}%、夥伴應該是 ${sm.rule.pp}%` : '';
+    rowEl.title = sm ? `指派${sm.rule.who}：老闆應該是 ${sm.rule.pb}%` : '';
     updateAddonSum();
 }
 function ceToggleAssign(i, who) {
