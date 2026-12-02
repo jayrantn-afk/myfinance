@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>杰冉宇宙營收表 V3.78</title>
+    <title>杰冉宇宙營收表 V3.80</title>
     <link rel="icon" href="favicon.png?v=2" type="image/png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -4815,11 +4815,14 @@ window.toggleDoneFlag = toggleDoneFlag;
 // ---------- 追加費用：案件明細上的小標籤＋編輯視窗 ----------
 // V3.73 分潤檢查：只指派杰 → 老闆 70%、夥伴 5%；只指派魏 → 老闆 5%、夥伴 70%；兩個都有或都沒有就不檢查
 // V3.74 只檢查 2026 年 9 月以後的案子（之前用的是舊比例）；還沒填交件日的新案子也會檢查
+// V3.80 夥伴 11 月離職，只檢查 2026 年 9～10 月的案子；11 月以後、還沒填日期的都不檢查
 const SPLIT_RULE_FROM = '2026-09';
+const SPLIT_RULE_TO = '2026-10';
 function splitRuleApplies(ym) {
     const m = String(ym || '').match(/^(\d{4})-(\d{1,2})/);
-    if (!m) return true;
-    return `${m[1]}-${m[2].padStart(2, '0')}` >= SPLIT_RULE_FROM;
+    if (!m) return false;
+    const k = `${m[1]}-${m[2].padStart(2, '0')}`;
+    return k >= SPLIT_RULE_FROM && k <= SPLIT_RULE_TO;
 }
 function splitRule(assign) {
     const a = String(assign || '');
