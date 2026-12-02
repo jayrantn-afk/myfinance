@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>杰冉宇宙營收表 V3.81</title>
+    <title>杰冉宇宙營收表 V3.82</title>
     <link rel="icon" href="favicon.png?v=2" type="image/png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -247,6 +247,13 @@
             opacity: 0; pointer-events: none; transform: translateY(10px); transition: all 0.3s ease;
         }
         .selection-stats-bar.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+        .selection-stats-bar { bottom: auto !important; right: auto !important; top: 0; left: 0; transform: none !important; transition: opacity 0.12s !important; padding: 10px 14px !important; gap: 16px !important; border-radius: 12px !important; box-shadow: 0 10px 30px rgba(0,0,0,0.16) !important; border: 1px solid var(--card-border) !important; z-index: 100002 !important; }
+        .selection-stats-bar .stat-item + .stat-item { border-left: 1px solid rgba(0,0,0,0.08); padding-left: 14px; }
+        .selection-stats-bar .stat-sum { cursor: pointer; }
+        .selection-stats-bar .stat-sum:hover .stat-value { text-decoration: underline; text-underline-offset: 3px; }
+        .selection-stats-bar .stat-value { font-size: 18px; }
+        .selection-stats-bar .stat-value.small { font-size: 14px; color: var(--text-main); }
+        .cell-selected input { cursor: cell !important; }
         .stat-item { display: flex; flex-direction: column; }
         .stat-label { font-size: 11px; color: var(--light); font-weight: 700; text-transform: uppercase; }
         .stat-value { font-size: 16px; font-weight: 900; color: var(--primary); font-variant-numeric: tabular-nums; }
@@ -1188,8 +1195,9 @@
 </div>
 
 <div class="selection-stats-bar" id="selectionStatsBar">
-    <div class="stat-item"><span class="stat-label">計數</span><span class="stat-value" id="selCount">0</span></div>
-    <div class="stat-item" style="border-left: 1px solid rgba(0,0,0,0.1); padding-left: 15px;"><span class="stat-label">加總</span><span class="stat-value" id="selSum">0</span></div>
+    <div class="stat-item stat-sum" onclick="copySelectionSum()" title="點一下複製加總"><span class="stat-label">加總</span><span class="stat-value" id="selSum">0</span></div>
+    <div class="stat-item"><span class="stat-label">平均</span><span class="stat-value small" id="selAvg">0</span></div>
+    <div class="stat-item"><span class="stat-label">計數</span><span class="stat-value small" id="selCount">0</span></div>
 </div>
 <div class="app-shell">
     <aside class="app-sidebar" id="appSidebar">
@@ -4704,32 +4712,126 @@ function filterInvoiceTable() {
     }, 250);
 }
 
-let isSelecting = false; let selectedCells = new Set(); let dragStartCell = null;
-document.addEventListener('mousedown', function(e) {
-    if (e.target.tagName === 'INPUT' || e.target.type === 'checkbox' || e.target.tagName === 'SELECT' || e.target.closest('.drag-handle') || e.target.classList.contains('fill-handle')) return;
-    let td = e.target.closest('td.calc-cell'); 
-    if (td && e.button === 0) { isSelecting = true; dragStartCell = td; clearSelection(); selectCell(td); } 
-    else { if(!e.target.closest('.selection-stats-bar')) clearSelection(); }
-});
-document.addEventListener('mousemove', function(e) { 
-    if (isSelecting) { 
-        let el = document.elementFromPoint(e.clientX, e.clientY);
-        if(el) { let td = el.closest('td.calc-cell'); if (td) { if (td !== dragStartCell) { if(window.getSelection) window.getSelection().removeAllRanges(); e.preventDefault(); } selectCell(td); } }
-    } 
-});
-document.addEventListener('mouseup', function() { isSelecting = false; dragStartCell = null; updateStatsBar(); });
-function selectCell(td) { td.classList.add('cell-selected'); selectedCells.add(td); updateStatsBar(); }
-function clearSelection() { selectedCells.forEach(td => td.classList.remove('cell-selected')); selectedCells.clear(); document.getElementById('selectionStatsBar').classList.remove('visible'); }
-function updateStatsBar() {
-    let sum = 0, count = 0, hasValidNumber = false;
-    selectedCells.forEach(td => { 
-        let rv = ""; let ip = td.querySelector('input'); if (ip) rv = ip.value; else rv = td.innerText; 
-        let val = parseFloat(rv.replace(/,/g, '').replace(/\$/g, '').trim()); if (!isNaN(val)) { sum += val; count++; hasValidNumber = true; } 
-    });
-    let bar = document.getElementById('selectionStatsBar');
-    if (hasValidNumber && count > 1) { document.getElementById('selCount').innerText = count; document.getElementById('selSum').innerText = sum.toLocaleString(undefined, {maximumFractionDigits: 2}); bar.classList.add('visible'); } 
-    else bar.classList.remove('visible');
+// V3.82 像 Excel 一樣框選格子看加總：按住滑鼠從一格拖到另一格（金額格也可以），會框出一個長方形範圍，
+// 旁邊浮出「加總／平均／計數」。Shift＋點 延伸範圍、Ctrl（Mac 用 ⌘）＋點 加選單格，Esc 或點別的地方取消。
+let selectedCells = new Set();
+let selAnchor = null, selPending = false, selActive = false, selLastTd = null;
+const SEL_SKIP = '.drag-handle, .fill-handle, select, input[type="checkbox"], .btn-row-del, .btn-row-copy, .addon-chip, .contract-trigger, .assign-badge, .done-badge, .settled-badge, .partner-badge';
+
+function selRows(tbody) { return [...tbody.children].filter(tr => tr.style.display !== 'none'); }
+function selPos(td) {
+    const tr = td.parentElement, tbody = tr.parentElement;
+    return { td, tbody, r: selRows(tbody).indexOf(tr), c: [...tr.children].indexOf(td) };
 }
+function selectRect(a, b) {
+    selectedCells.forEach(td => td.classList.remove('cell-selected'));
+    selectedCells.clear();
+    const rows = selRows(a.tbody);
+    const r1 = Math.min(a.r, b.r), r2 = Math.max(a.r, b.r), c1 = Math.min(a.c, b.c), c2 = Math.max(a.c, b.c);
+    for (let r = r1; r <= r2; r++) {
+        const tr = rows[r];
+        if (!tr) continue;
+        for (let c = c1; c <= c2; c++) {
+            const td = tr.children[c];
+            if (td && td.classList.contains('calc-cell') && td.offsetParent !== null) { td.classList.add('cell-selected'); selectedCells.add(td); }
+        }
+    }
+}
+function selectCell(td) { td.classList.add('cell-selected'); selectedCells.add(td); }
+function clearSelection() {
+    selectedCells.forEach(td => td.classList.remove('cell-selected'));
+    selectedCells.clear();
+    selAnchor = null;
+    document.getElementById('selectionStatsBar').classList.remove('visible');
+}
+function cellNumber(td) {
+    const ip = td.querySelector('input:not([type="hidden"]):not([type="checkbox"])');
+    const raw = ip ? ip.value : td.innerText;
+    const t = String(raw || '').replace(/[,\s$＄]/g, '').replace(/%$/, '');
+    if (t === '' || !/^-?\d+(\.\d+)?$/.test(t)) return null;
+    return parseFloat(t);
+}
+function updateStatsBar(nearTd) {
+    const bar = document.getElementById('selectionStatsBar');
+    let sum = 0, n = 0;
+    selectedCells.forEach(td => { const v = cellNumber(td); if (v !== null) { sum += v; n++; } });
+    if (n < 2) { bar.classList.remove('visible'); return; }
+    const fmt = v => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    document.getElementById('selSum').innerText = fmt(sum);
+    document.getElementById('selAvg').innerText = fmt(sum / n);
+    document.getElementById('selCount').innerText = n;
+    bar.dataset.sum = String(Math.round(sum * 100) / 100);
+    bar.classList.add('visible');
+    const td = nearTd || selLastTd;
+    if (td) {
+        const rc = td.getBoundingClientRect();
+        const bw = bar.offsetWidth || 260, bh = bar.offsetHeight || 56;
+        let left = rc.right + 10, top = rc.bottom + 6;
+        if (left + bw > window.innerWidth - 10) left = Math.max(10, rc.left - bw - 10);
+        if (top + bh > window.innerHeight - 10) top = Math.max(10, rc.top - bh - 6);
+        bar.style.left = left + 'px';
+        bar.style.top = top + 'px';
+    }
+}
+async function copySelectionSum() {
+    const v = document.getElementById('selectionStatsBar').dataset.sum || '';
+    try { await navigator.clipboard.writeText(v); qtToast(`已複製加總 ${Number(v).toLocaleString()}`); } catch (e) {}
+}
+window.copySelectionSum = copySelectionSum;
+
+document.addEventListener('mousedown', function(e) {
+    if (e.button !== 0) return;
+    if (e.target.closest('.selection-stats-bar')) return;
+    const td = e.target.closest('td.calc-cell');
+    if (!td || e.target.closest(SEL_SKIP)) { if (!e.target.closest('.selection-stats-bar')) clearSelection(); return; }
+    const pos = selPos(td);
+    if (e.shiftKey && selAnchor && selAnchor.tbody === pos.tbody) {
+        e.preventDefault();
+        selectRect(selAnchor, pos);
+        selLastTd = td;
+        updateStatsBar(td);
+        return;
+    }
+    if ((e.ctrlKey || e.metaKey) && (!selAnchor || selAnchor.tbody === pos.tbody)) {
+        e.preventDefault();
+        if (selectedCells.has(td)) { td.classList.remove('cell-selected'); selectedCells.delete(td); }
+        else selectCell(td);
+        if (!selAnchor) selAnchor = pos;
+        selLastTd = td;
+        updateStatsBar(td);
+        return;
+    }
+    clearSelection();
+    selAnchor = pos;
+    selPending = true;
+    selActive = false;
+    selLastTd = td;
+    if (e.target.tagName !== 'INPUT') selectCell(td);
+});
+document.addEventListener('mousemove', function(e) {
+    if (!selPending || !selAnchor) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const td = el && el.closest('td.calc-cell');
+    if (!td || td.parentElement.parentElement !== selAnchor.tbody) return;
+    if (td === selAnchor.td && !selActive) return;
+    if (!selActive) {
+        selActive = true;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
+    e.preventDefault();
+    if (window.getSelection) window.getSelection().removeAllRanges();
+    selLastTd = td;
+    selectRect(selAnchor, selPos(td));
+    updateStatsBar(td);
+});
+document.addEventListener('mouseup', function() {
+    if (!selPending) return;
+    selPending = false;
+    if (selActive) updateStatsBar(selLastTd);
+    selActive = false;
+});
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && selectedCells.size) clearSelection(); });
+document.addEventListener('scroll', function() { if (selectedCells.size) updateStatsBar(selLastTd); }, true);
 
 function handleDragStart(e) { dragSrcRow = this; e.dataTransfer.effectAllowed = 'move'; setTimeout(() => this.classList.add('dragging'), 0); }
 function handleDragOver(e) { e.preventDefault(); let tr = this.closest('tr'); if (tr && dragSrcRow && tr !== dragSrcRow) { let b = tr.getBoundingClientRect(), o = b.y + (b.height/2); tr.classList.remove('drag-over-top','drag-over-bottom'); if (e.clientY - o > 0) tr.classList.add('drag-over-bottom'); else tr.classList.add('drag-over-top'); } return false; }
