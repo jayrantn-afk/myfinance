@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>杰冉宇宙營收表 V3.83</title>
+    <title>杰冉宇宙營收表 V3.84</title>
     <link rel="icon" href="favicon.png?v=2" type="image/png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -910,11 +910,65 @@
         .qt-import-del { color: #D32F2F; font-weight: 900; font-size: 13px; padding: 4px 6px; flex-shrink: 0; border-radius: 6px; }
         .qt-import-del:hover { background: rgba(211,47,47,0.1); }
 
-        .qt-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(440px, 1fr) minmax(360px, 1fr); }
-        .qt-editor { overflow-y: auto; padding: 20px 24px 40px; background: #F6F7F9; }
-        .qt-preview-pane { overflow-y: auto; background: #DCDFE4; padding: 18px 20px 40px; border-left: 1px solid var(--card-border); }
-        .qt-preview-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; color: #5E6470; margin: 0 auto 12px; }
-        #qt-preview-scaler { position: relative; margin: 0 auto; }
+        .app-main.qt-mode .header-section { display: none; }
+        .app-main.qt-mode .page-content.qt-wrap { padding: 14px 16px 14px 16px !important; }
+        .qt-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--qt-prev-w, 44%); }
+        .qt-editor { overflow-y: auto; padding: 18px 24px 20px; background: #FFF; display: flex; flex-direction: column; gap: 18px; }
+        .qt-preview-pane { position: relative; overflow: hidden; background: #DCDFE4; padding: 20px; border-left: 1px solid var(--card-border); display: flex; align-items: flex-start; justify-content: center; }
+        .qt-preview-head { position: absolute; top: 6px; right: 10px; font-size: 11px; font-weight: 800; color: #6E7480; }
+        #qt-preview-scaler { position: relative; margin: 0 auto; flex-shrink: 0; }
+
+        .qe-block { display: flex; flex-direction: column; gap: 10px; }
+        .qe-block + .qe-block, .qe-bottom { border-top: 1px solid var(--card-border); padding-top: 16px; }
+        .qe-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 30px; }
+        .qe-head h3 { margin: 0; font-size: 14px; font-weight: 900; color: #1D1D1F; display: flex; align-items: center; gap: 8px; }
+        .qe-head h3::before { content: ''; width: 4px; height: 15px; background: #F0C64B; border-radius: 2px; }
+        .qe-basic { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 12px; }
+        .qe-basic .qe-wide { grid-column: span 3; }
+        .qe-title { font-size: 15px !important; font-weight: 800 !important; }
+        .qt-editor .qt-input { height: 36px; }
+        .qe-items-head, .qe-item { display: grid; grid-template-columns: 24px minmax(110px, 1.1fr) minmax(140px, 2fr) minmax(80px, 0.6fr) 110px auto; gap: 8px; align-items: start; }
+        .qe-items-head { font-size: 11px; font-weight: 800; color: #6E6E73; padding: 0 0 2px; }
+        .qe-items-head .r { text-align: right; padding-right: 10px; }
+        .qe-item { background: transparent !important; border: none !important; border-radius: 0 !important; padding: 0 !important; margin-bottom: 6px !important; }
+        .qe-item .qt-item-num { margin-top: 7px; }
+        .qe-item .qe-name { font-weight: 700; }
+        .qe-amt { text-align: right; font-weight: 800; color: #C89B2C; -moz-appearance: textfield; }
+        .qe-item .qt-item-actions { gap: 3px; margin-top: 3px; }
+        .qe-item .qt-icon-btn { width: 26px; height: 30px; font-size: 12px; }
+        .qt-editor textarea.qe-ta { height: 36px; min-height: 36px; resize: none; overflow: hidden; line-height: 1.5; padding: 7px 12px; }
+        .qe-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+        .qe-bottom > .qe-block { border-top: none; padding-top: 0; }
+        .qe-terms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+        .qe-span-all { grid-column: 1 / -1; }
+        .qe-amount { background: #F7F8FA; border-radius: 12px; padding: 12px 16px 14px; gap: 0; }
+        .qe-amount .qe-head { margin-bottom: 4px; }
+        .qe-disc-input { width: 120px; height: 32px; text-align: right; font-weight: 800; color: #C89B2C; border: 1px solid var(--card-border); border-radius: 8px; padding: 0 10px; outline: none; font-family: inherit; background: #FFF; -moz-appearance: textfield; }
+        .qe-disc-input::-webkit-outer-spin-button, .qe-disc-input::-webkit-inner-spin-button, .qe-amt::-webkit-outer-spin-button, .qe-amt::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        @media (max-width: 1600px) {
+            .qe-basic { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; }
+            .qe-basic .qe-wide { grid-column: span 1; }
+        }
+        @media (max-width: 1600px) {
+            .qe-bottom { grid-template-columns: minmax(0, 1fr) 250px; gap: 18px; }
+            .qt-editor { padding: 14px 18px 14px; gap: 14px; }
+            .qe-block { gap: 8px; }
+            .qe-block + .qe-block, .qe-bottom { padding-top: 12px; }
+            .qt-editor .qt-input { height: 34px; }
+            .qt-editor textarea.qe-ta { min-height: 34px; height: 34px; padding: 6px 10px; }
+            .qe-item { margin-bottom: 5px !important; }
+            .qe-items-head, .qe-item { grid-template-columns: 22px minmax(90px, 1fr) minmax(120px, 1.8fr) minmax(64px, 0.55fr) 96px auto; gap: 6px; }
+            .qe-item .qt-icon-btn { width: 24px; }
+            .qe-amount { padding: 10px 14px 12px; }
+            .qt-sum-row { padding: 5px 0; }
+            .qt-sum-total span:last-child { font-size: 22px; }
+            .qe-disc-input { width: 100px; }
+        }
+        @media (max-width: 1600px) {
+            .qe-terms-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
+            .qe-terms-grid .qe-span-all { grid-column: span 2; }
+        }
+        .app-main.qt-mode .qt-toolbar { padding-right: 150px; }
         #qt-preview-paper { position: absolute; top: 0; left: 0; transform-origin: top left; box-shadow: 0 12px 34px rgba(0,0,0,0.16); }
 
         .qt-section { background: #FFF; border: 1px solid var(--card-border); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
@@ -966,6 +1020,9 @@
             .qt-body { display: block; overflow-y: auto; }
             .qt-editor, .qt-preview-pane { overflow: visible; }
             .qt-preview-pane { border-left: none; border-top: 1px solid var(--card-border); }
+            .qe-items-head { display: none; }
+            .qe-item { grid-template-columns: 24px 1fr 1fr; }
+            .qe-item .qe-desc { grid-column: 2 / -1; }
         }
         @media (prefers-reduced-motion: reduce) {
             .qt-btn, #qt-toast { transition: none; }
@@ -1661,7 +1718,7 @@
                 </div>
             </div>
         </div>
-        <div class="page-content">
+        <div class="page-content qt-wrap">
             <div class="white-card qt-page">
                 <div class="qt-toolbar">
                     <div class="qt-toolbar-left">
@@ -1685,97 +1742,66 @@
 
                 <div class="qt-body">
                     <div class="qt-editor">
+                        <section class="qe-block">
+                            <div class="qe-head"><h3>基本資料</h3></div>
+                            <div class="qe-basic">
+                                <div class="qt-field qe-wide"><label for="qt-title">案件標題</label><input type="text" id="qt-title" class="qt-input qe-title" oninput="onQtFormChange()"></div>
+                                <div class="qt-field qe-wide"><label for="qt-subtitle">副標</label><input type="text" id="qt-subtitle" class="qt-input" oninput="onQtFormChange()"></div>
+                                <div class="qt-field"><label for="qt-client">客戶名稱</label><input type="text" id="qt-client" list="qt-client-list" class="qt-input" autocomplete="off" oninput="onQtFormChange()"><datalist id="qt-client-list"></datalist></div>
+                                <div class="qt-field"><label for="qt-validity">報價效期</label><input type="text" id="qt-validity" class="qt-input" oninput="onQtFormChange()"></div>
+                                <div class="qt-field"><label for="qt-window">案件窗口</label><input type="text" id="qt-window" class="qt-input" oninput="onQtFormChange()"></div>
+                                <div class="qt-field"><label for="qt-days">製作天數</label><input type="text" id="qt-days" class="qt-input" oninput="onQtFormChange()"></div>
+                                <div class="qt-field"><label for="qt-no">報價單號</label><div class="qt-inline"><input type="text" id="qt-no" class="qt-input" oninput="onQtFormChange()"><button class="qt-icon-btn" onclick="regenerateQuoteNo()" title="依報價日期重新產生單號">↻</button></div></div>
+                                <div class="qt-field"><label for="qt-date">報價日期</label><input type="date" id="qt-date" class="qt-input" onchange="onQtFormChange()"></div>
+                            </div>
+                        </section>
 
-                        <div class="qt-section">
-                            <div class="qt-section-head"><h3 class="qt-section-title">基本資料</h3></div>
-                            <div class="qt-field" style="margin-bottom:10px;">
-                                <label for="qt-title">案件標題</label>
-                                <input type="text" id="qt-title" class="qt-input" style="height:44px; font-size:15px; font-weight:800;" oninput="onQtFormChange()">
-                            </div>
-                            <div class="qt-field" style="margin-bottom:10px;">
-                                <label for="qt-subtitle">副標（選填）</label>
-                                <input type="text" id="qt-subtitle" class="qt-input" oninput="onQtFormChange()">
-                            </div>
-                            <div class="qt-grid-2">
-                                <div class="qt-field">
-                                    <label for="qt-client">客戶名稱</label>
-                                    <input type="text" id="qt-client" list="qt-client-list" class="qt-input" autocomplete="off" oninput="onQtFormChange()">
-                                    <datalist id="qt-client-list"></datalist>
-                                </div>
-                                <div class="qt-field">
-                                    <label for="qt-validity">報價效期</label>
-                                    <input type="text" id="qt-validity" class="qt-input" oninput="onQtFormChange()">
-                                </div>
-                                <div class="qt-field">
-                                    <label for="qt-window">案件窗口（選填）</label>
-                                    <input type="text" id="qt-window" class="qt-input" oninput="onQtFormChange()">
-                                </div>
-                                <div class="qt-field">
-                                    <label for="qt-days">製作天數（選填）</label>
-                                    <input type="text" id="qt-days" class="qt-input" oninput="onQtFormChange()">
-                                </div>
-                                <div class="qt-field">
-                                    <label for="qt-no">報價單號</label>
+                        <section class="qe-block">
+                            <div class="qe-head"><h3>服務項目</h3><button class="qt-mini-btn dark" onclick="addQuotationItem()">＋ 新增項目</button></div>
+                            <div class="qe-items-head"><span></span><span>服務項目</span><span>製作內容</span><span>規格／數量</span><span class="r">金額</span><span></span></div>
+                            <div id="qt-items-list"></div>
+                        </section>
+
+                        <div class="qe-bottom">
+                            <section class="qe-block qe-terms">
+                                <div class="qe-head">
+                                    <h3>合作與交付說明</h3>
                                     <div class="qt-inline">
-                                        <input type="text" id="qt-no" class="qt-input" oninput="onQtFormChange()">
-                                        <button class="qt-icon-btn" onclick="regenerateQuoteNo()" title="依報價日期重新產生單號">↻</button>
+                                        <button class="qt-mini-btn" onclick="applyDefaultTermsClick()">套用預設條款</button>
+                                        <button class="qt-mini-btn" onclick="saveDefaultTerms()">存成預設條款</button>
                                     </div>
                                 </div>
-                                <div class="qt-field">
-                                    <label for="qt-date">報價日期</label>
-                                    <input type="date" id="qt-date" class="qt-input" onchange="onQtFormChange()">
+                                <div class="qe-terms-grid">
+                                    <div class="qt-field"><label for="qt-term-basis">製作基準</label><textarea id="qt-term-basis" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
+                                    <div class="qt-field"><label for="qt-term-revision">修改次數</label><textarea id="qt-term-revision" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
+                                    <div class="qt-field"><label for="qt-term-addon">追加項目</label><textarea id="qt-term-addon" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
+                                    <div class="qt-field"><label for="qt-term-payment">付款方式</label><textarea id="qt-term-payment" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
+                                    <div class="qt-field qe-span-all"><label for="qt-term-exclude">不含項目</label><textarea id="qt-term-exclude" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
                                 </div>
-                            </div>
-                        </div>
+                            </section>
 
-                        <div class="qt-section">
-                            <div class="qt-section-head">
-                                <h3 class="qt-section-title">服務項目</h3>
-                                <span class="qt-section-hint">只填名稱或只填金額的項目也會印出來，全空的會自動略過</span>
-                            </div>
-                            <div id="qt-items-list"></div>
-                            <button class="qt-mini-btn dark" onclick="addQuotationItem()">＋ 新增項目</button>
-                        </div>
-
-                        <div class="qt-section">
-                            <div class="qt-section-head"><h3 class="qt-section-title">金額</h3></div>
-                            <div class="qt-sum-row"><span>未稅小計</span><b>$ <span id="qt-subtotal">0</span></b></div>
-                            <label class="qt-sum-row" style="cursor:pointer;">
-                                <span style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="qt-include-tax" checked onchange="onQtFormChange()" style="accent-color:#1D1D1F; width:16px; height:16px; cursor:pointer;">加收營業稅 5%</span>
-                                <b>$ <span id="qt-tax">0</span></b>
-                            </label>
-                            <div class="qt-sum-row">
-                                <span>優惠後金額（選填，填了就以這個為總價）</span>
-                                <input type="number" id="qt-discount-final" min="0" oninput="if(this.value<0)this.value=0; onQtFormChange()" onwheel="this.blur()" style="width:130px; height:34px; text-align:right; font-weight:800; color:#C89B2C; border:1px solid var(--card-border); border-radius:8px; padding:0 10px; outline:none; font-family:inherit; -moz-appearance:textfield;">
-                            </div>
-                            <div id="qt-orig-line" class="qt-sum-row" style="display:none;"><span>原價</span><b style="text-decoration:line-through; color:var(--light);">$ <span id="qt-orig-total">0</span></b></div>
-                            <div id="qt-disc-amt-line" class="qt-sum-row" style="display:none; color:#D32F2F;"><span style="font-weight:900;">優惠折扣</span><b style="color:#D32F2F; font-size:16px; font-weight:900;">-<span id="qt-disc-amt">0</span></b></div>
-                            <div id="qt-disc-net-line" class="qt-sum-row" style="display:none;"><span>優惠後未稅</span><b>$ <span id="qt-disc-net">0</span></b></div>
-                            <div id="qt-disc-tax-line" class="qt-sum-row" style="display:none;"><span>優惠後營業稅 5%</span><b>$ <span id="qt-disc-tax">0</span></b></div>
-                            <div class="qt-sum-total"><span id="qt-total-label">總價（含稅）</span><span>$ <span id="qt-total">0</span></span></div>
-                        </div>
-
-                        <div class="qt-section">
-                            <div class="qt-section-head">
-                                <h3 class="qt-section-title">合作與交付說明</h3>
-                                <div class="qt-inline">
-                                    <button class="qt-mini-btn" onclick="applyDefaultTermsClick()">套用預設條款</button>
-                                    <button class="qt-mini-btn" onclick="saveDefaultTerms()">存成預設條款</button>
+                            <section class="qe-block qe-amount">
+                                <div class="qe-head"><h3>金額</h3></div>
+                                <div class="qt-sum-row"><span>未稅小計</span><b>$ <span id="qt-subtotal">0</span></b></div>
+                                <label class="qt-sum-row" style="cursor:pointer;">
+                                    <span style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="qt-include-tax" checked onchange="onQtFormChange()" style="accent-color:#1D1D1F; width:16px; height:16px; cursor:pointer;">加收營業稅 5%</span>
+                                    <b>$ <span id="qt-tax">0</span></b>
+                                </label>
+                                <div class="qt-sum-row">
+                                    <span>優惠後金額</span>
+                                    <input type="number" id="qt-discount-final" min="0" oninput="if(this.value<0)this.value=0; onQtFormChange()" onwheel="this.blur()" class="qe-disc-input">
                                 </div>
-                            </div>
-                            <div class="qt-section-hint" style="margin:-4px 0 10px;">有填才會印出來；每一行算一點，可以列很多點。存成預設之後，按「新報價單」會自動帶入。</div>
-                            <div class="qt-grid-2">
-                                <div class="qt-field"><label for="qt-term-basis">製作基準</label><textarea id="qt-term-basis" class="qt-input" rows="3" style="height:auto; resize:vertical; padding:8px 12px;" oninput="onQtFormChange()"></textarea></div>
-                                <div class="qt-field"><label for="qt-term-revision">修改次數</label><textarea id="qt-term-revision" class="qt-input" rows="3" style="height:auto; resize:vertical; padding:8px 12px;" oninput="onQtFormChange()"></textarea></div>
-                                <div class="qt-field"><label for="qt-term-addon">追加項目</label><textarea id="qt-term-addon" class="qt-input" rows="3" style="height:auto; resize:vertical; padding:8px 12px;" oninput="onQtFormChange()"></textarea></div>
-                                <div class="qt-field"><label for="qt-term-payment">付款方式</label><textarea id="qt-term-payment" class="qt-input" rows="3" style="height:auto; resize:vertical; padding:8px 12px;" oninput="onQtFormChange()"></textarea></div>
-                                <div class="qt-field qt-span-all"><label for="qt-term-exclude">不含項目</label><textarea id="qt-term-exclude" class="qt-input" rows="3" style="height:auto; resize:vertical; padding:8px 12px;" oninput="onQtFormChange()"></textarea></div>
-                            </div>
+                                <div id="qt-orig-line" class="qt-sum-row" style="display:none;"><span>原價</span><b style="text-decoration:line-through; color:var(--light);">$ <span id="qt-orig-total">0</span></b></div>
+                                <div id="qt-disc-amt-line" class="qt-sum-row" style="display:none; color:#D32F2F;"><span style="font-weight:900;">優惠折扣</span><b style="color:#D32F2F; font-size:16px; font-weight:900;">-<span id="qt-disc-amt">0</span></b></div>
+                                <div id="qt-disc-net-line" class="qt-sum-row" style="display:none;"><span>優惠後未稅</span><b>$ <span id="qt-disc-net">0</span></b></div>
+                                <div id="qt-disc-tax-line" class="qt-sum-row" style="display:none;"><span>優惠後營業稅 5%</span><b>$ <span id="qt-disc-tax">0</span></b></div>
+                                <div class="qt-sum-total"><span id="qt-total-label">總價（含稅）</span><span>$ <span id="qt-total">0</span></span></div>
+                            </section>
                         </div>
                     </div>
 
                     <div class="qt-preview-pane" id="qt-preview-pane">
-                        <div class="qt-preview-head" id="qt-preview-head"><span>即時預覽（跟匯出的 PDF 一樣）</span><span id="qt-preview-scale"></span></div>
+                        <div class="qt-preview-head" id="qt-preview-head"><span id="qt-preview-scale"></span></div>
                         <div id="qt-preview-scaler"><div id="qt-preview-paper" class="qt-doc"></div></div>
                     </div>
                 </div>
@@ -2147,6 +2173,8 @@ function renderYearList() { const l=document.getElementById('yList'); l.innerHTM
 
 function switchSlide(idx, el) {
     document.getElementById('mainSlider').style.transform = `translateX(-${idx * (100/9)}%)`;
+    const appMain = document.querySelector('.app-main');
+    if (appMain) appMain.classList.toggle('qt-mode', idx === 7);
     document.querySelectorAll('.app-nav-item').forEach(t=>t.classList.remove('active')); 
     if(el) el.classList.add('active');
     
@@ -3208,7 +3236,7 @@ function fillQuotationForm(q) {
     qtSet('qt-date', q.date);
     document.getElementById('qt-include-tax').checked = q.includeTax !== false;
     qtSet('qt-discount-final', q.discountFinal);
-    QT_TERM_FIELDS.forEach(([key, id]) => qtSet(id, q[key]));
+    QT_TERM_FIELDS.forEach(([key, id]) => { qtSet(id, q[key]); qeGrow(document.getElementById(id)); });
     qtItems = (q.items && q.items.length > 0)
         ? JSON.parse(JSON.stringify(q.items)).map(it => ({ name: it.name || '', desc: it.desc || '', spec: it.spec || '', amount: it.amount == null ? '' : it.amount }))
         : [{ name: '', desc: '', spec: '', amount: '' }];
@@ -3284,26 +3312,25 @@ function renderQtItems() {
     const container = document.getElementById('qt-items-list');
     if (!container) return;
     if (qtItems.length === 0) {
-        container.innerHTML = `<div class="qt-items-empty">還沒有服務項目，按下面「＋ 新增項目」開始填</div>`;
+        container.innerHTML = `<div class="qt-items-empty">還沒有服務項目</div>`;
     } else {
         const last = qtItems.length - 1;
         container.innerHTML = qtItems.map((item, i) => `
-            <div class="qt-item-card">
-                <div class="qt-item-row">
-                    <div class="qt-item-num">${i + 1}</div>
-                    <input type="text" value="${qtEsc(item.name)}" oninput="updateQtItem(${i}, 'name', this.value)" class="qt-input" style="flex: 2; height: 34px; font-weight: 700;">
-                    <input type="text" value="${qtEsc(item.spec)}" oninput="updateQtItem(${i}, 'spec', this.value)" class="qt-input" style="flex: 1; height: 34px;">
-                    <input type="number" value="${qtEsc(item.amount)}" oninput="this.classList.toggle('qt-neg', parseFloat(this.value) < 0); updateQtItem(${i}, 'amount', this.value)" onwheel="this.blur()" class="qt-input ${parseFloat(item.amount) < 0 ? 'qt-neg' : ''}" style="width: 110px; height: 34px; font-weight: 800; color: #C89B2C; flex-shrink: 0; text-align: right;">
-                    <div class="qt-item-actions">
-                        <button class="qt-icon-btn" onclick="moveQtItem(${i}, -1)" title="往上移" ${i === 0 ? 'disabled' : ''}>↑</button>
-                        <button class="qt-icon-btn" onclick="moveQtItem(${i}, 1)" title="往下移" ${i === last ? 'disabled' : ''}>↓</button>
-                        <button class="qt-icon-btn" onclick="duplicateQtItem(${i})" title="複製這一項">⧉</button>
-                        <button class="qt-icon-btn danger" onclick="deleteQtItem(${i})" title="刪除這一項">✕</button>
-                    </div>
+            <div class="qt-item-card qe-item">
+                <div class="qt-item-num">${i + 1}</div>
+                <input type="text" value="${qtEsc(item.name)}" oninput="updateQtItem(${i}, 'name', this.value)" class="qt-input qe-name">
+                <textarea rows="1" oninput="qeGrow(this); updateQtItem(${i}, 'desc', this.value)" class="qt-input qe-ta qe-desc">${qtEsc(item.desc)}</textarea>
+                <input type="text" value="${qtEsc(item.spec)}" oninput="updateQtItem(${i}, 'spec', this.value)" class="qt-input">
+                <input type="number" value="${qtEsc(item.amount)}" oninput="this.classList.toggle('qt-neg', parseFloat(this.value) < 0); updateQtItem(${i}, 'amount', this.value)" onwheel="this.blur()" class="qt-input qe-amt ${parseFloat(item.amount) < 0 ? 'qt-neg' : ''}">
+                <div class="qt-item-actions">
+                    <button class="qt-icon-btn" onclick="moveQtItem(${i}, -1)" title="往上移" ${i === 0 ? 'disabled' : ''}>↑</button>
+                    <button class="qt-icon-btn" onclick="moveQtItem(${i}, 1)" title="往下移" ${i === last ? 'disabled' : ''}>↓</button>
+                    <button class="qt-icon-btn" onclick="duplicateQtItem(${i})" title="複製這一項">⧉</button>
+                    <button class="qt-icon-btn danger" onclick="deleteQtItem(${i})" title="刪除這一項">✕</button>
                 </div>
-                <textarea oninput="updateQtItem(${i}, 'desc', this.value)" class="qt-input" rows="2" style="width: 100%; height: auto; margin-top: 6px; padding: 8px 12px; resize: vertical; line-height: 1.5;">${qtEsc(item.desc)}</textarea>
             </div>
         `).join('');
+        container.querySelectorAll('textarea.qe-ta').forEach(qeGrow);
     }
     refreshQtPreview();
 }
@@ -3380,7 +3407,7 @@ function getDefaultTerms() {
 function applyDefaultTerms() {
     const obj = getDefaultTerms();
     if (!obj) return false;
-    QT_TERM_FIELDS.forEach(([key, id]) => qtSet(id, obj[key] || ''));
+    QT_TERM_FIELDS.forEach(([key, id]) => { qtSet(id, obj[key] || ''); qeGrow(document.getElementById(id)); });
     return true;
 }
 async function applyDefaultTermsClick() {
@@ -3507,22 +3534,41 @@ function refreshQtPreview() {
     }, 60);
 }
 
+// V3.84 預覽一定整張紙都看得到：依右欄的高度把 A4 縮到剛好放得下，右欄寬度也跟著紙張比例調整，整頁不用捲動
 function fitQtPreview() {
+    const body = document.querySelector('.qt-body');
     const pane = document.getElementById('qt-preview-pane');
     const scaler = document.getElementById('qt-preview-scaler');
     const paper = document.getElementById('qt-preview-paper');
-    const head = document.getElementById('qt-preview-head');
     const scaleLabel = document.getElementById('qt-preview-scale');
-    if (!pane || !scaler || !paper) return;
-    const avail = pane.clientWidth - 40;
-    if (avail <= 0) return;
-    const s = Math.min(1, avail / 794);
+    if (!body || !pane || !scaler || !paper) return;
+    const paperH = paper.offsetHeight || 1123;
+    const pad = 20;
+    const stacked = window.matchMedia('(max-width: 1250px)').matches;
+    let s;
+    if (stacked) {
+        s = Math.min(1, (pane.clientWidth - pad * 2) / 794);
+    } else {
+        const availH = body.clientHeight - pad * 2;
+        if (availH <= 0) return;
+        const maxW = body.clientWidth * (body.clientWidth < 1400 ? 0.40 : 0.46);
+        const wantW = Math.round(794 * (availH / paperH) + pad * 2);
+        const w = Math.max(360, Math.min(maxW, wantW));
+        if (Math.abs((parseFloat(body.style.getPropertyValue('--qt-prev-w')) || 0) - w) > 1) body.style.setProperty('--qt-prev-w', w + 'px');
+        s = Math.min(1, (w - pad * 2) / 794, availH / paperH);
+    }
     paper.style.transform = `scale(${s})`;
     scaler.style.width = (794 * s) + 'px';
-    scaler.style.height = (paper.offsetHeight * s) + 'px';
-    if (head) head.style.width = (794 * s) + 'px';
+    scaler.style.height = (paperH * s) + 'px';
     if (scaleLabel) scaleLabel.textContent = `${Math.round(s * 100)}%`;
 }
+function qeGrow(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = (el.scrollHeight + 2) + 'px';
+}
+window.qeGrow = qeGrow;
+window.addEventListener('resize', () => { if (window.qtInitialized) fitQtPreview(); });
 
 function setupQtPreviewObserver() {
     const pane = document.getElementById('qt-preview-pane');
