@@ -32,7 +32,7 @@
         const selected = entries.findIndex(entry => entry.classList.contains('active'));
         if (selected < 0) return;
         positionIndicator(nav, entries[selected]);
-        positionIndicator(mobile, mobileEntries.find(button => Number(button.dataset.studioPage) === selected) || menu);
+        positionIndicator(mobile, mobileEntries.find(button => button.dataset.studioPage === entries[selected].dataset.studioRoute) || menu);
     };
 
     const reflectPage = () => {
@@ -44,7 +44,7 @@
             else entry.removeAttribute('aria-current');
         }
         for (const button of mobileEntries) {
-            if (Number(button.dataset.studioPage) === selected) button.setAttribute('aria-current', 'page');
+            if (button.dataset.studioPage === entries[selected].dataset.studioRoute) button.setAttribute('aria-current', 'page');
             else button.removeAttribute('aria-current');
         }
         menu.classList.toggle('studio-current', !mobileEntries.some(button => button.hasAttribute('aria-current')));
@@ -57,7 +57,7 @@
     resize.observe(mobile);
     for (const button of mobileEntries) {
         button.addEventListener('click', () => {
-            entries[Number(button.dataset.studioPage)].click();
+            entries.find(entry => entry.dataset.studioRoute === button.dataset.studioPage)?.click();
             setMenu(false);
         });
     }

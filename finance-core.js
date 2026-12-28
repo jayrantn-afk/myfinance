@@ -53,7 +53,10 @@ document.addEventListener('click', function(e) {
     
     if (!e.target.closest('.vip-dropdown-container')) {
         let vipMenu = document.querySelector('.vip-menu');
-        if(vipMenu) vipMenu.classList.remove('active');
+        if (vipMenu) {
+            vipMenu.classList.remove('active');
+            document.getElementById('vipTrigger').setAttribute('aria-expanded', 'false');
+        }
     }
     if (!e.target.closest('.status-dropdown-container')) {
         let statusMenu = document.querySelector('.status-menu');
@@ -104,13 +107,16 @@ function toggleVipMenu(e) {
     let menu = document.querySelector('.vip-menu');
     let statusMenu = document.querySelector('.status-menu');
     if (statusMenu) statusMenu.classList.remove('active');
-    menu.classList.toggle('active');
+    e.currentTarget.setAttribute('aria-expanded', String(menu.classList.toggle('active')));
 }
 function toggleStatusMenu(e) {
     e.stopPropagation();
     let menu = document.querySelector('.status-menu');
     let vipMenu = document.querySelector('.vip-menu');
-    if (vipMenu) vipMenu.classList.remove('active');
+    if (vipMenu) {
+        vipMenu.classList.remove('active');
+        document.getElementById('vipTrigger').setAttribute('aria-expanded', 'false');
+    }
     menu.classList.toggle('active');
 }
 window.toggleVipMenu = toggleVipMenu;
@@ -345,10 +351,10 @@ function applyTheme(y) { const themes=['','theme-green','theme-blue','theme-red'
 async function addNewYear() { let y=await uiPrompt("請輸入要新增的年份:", ""); if(y){ if(!yArr.includes(y)){yArr.push(y);yArr.sort();localStorage.setItem('vB_List',JSON.stringify(yArr));} changeYear(y); renderYearList(); } }
 function renderYearList() { const l=document.getElementById('yList'); l.innerHTML=''; yArr.forEach(y=>l.innerHTML+=`<div class="year-item" onclick="changeYear('${y}')">${y}</div>`); }
 
-const studioRoutes = ['cases', 'settlement', 'monthly', 'billing', 'invoices', 'analytics', 'statement', 'quotation', 'contracts'];
+const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'smooth-1';
+const studioAssetVersion = 'header-1';
 let studioStarted = false;
 let studioSelected = 0;
 let studioNavigation = 0;
@@ -456,12 +462,17 @@ const studioRenderers = [
 
 function studioRouteFromUrl() {
     const route = new URL(location.href).searchParams.get('view');
-    return Math.max(0, studioRoutes.indexOf(route));
+    return route ? Math.max(0, studioRoutes.indexOf(route)) : 0;
 }
 
 function startStudioWorkspace() {
     if (studioStarted) return;
     studioStarted = true;
+    const url = new URL(location.href);
+    if (url.searchParams.has('view') && !studioRoutes.includes(url.searchParams.get('view'))) {
+        url.searchParams.delete('view');
+        history.replaceState(null, '', url);
+    }
     switchSlide(studioRouteFromUrl(), null, false);
 }
 
@@ -492,7 +503,7 @@ async function switchSlide(idx, el, updateUrl = true) {
         history.pushState(null, '', url);
     }
     for (const page of host.children) page.hidden = page !== mounted;
-    for (const tab of tabs) tab.classList.toggle('active', tab === (el || tabs[idx]));
+    for (const tab of tabs) tab.classList.toggle('active', tab === el || Number(tab.dataset.studioRoute) === idx);
     document.querySelector('.app-main').classList.toggle('qt-mode', idx === 7);
     document.getElementById('tableFilterGroup').style.display = idx === 0 ? 'flex' : 'none';
     document.getElementById('invoiceManageSearchGroup').style.display = idx === 4 ? 'flex' : 'none';
@@ -500,11 +511,8 @@ async function switchSlide(idx, el, updateUrl = true) {
     status.hidden = Boolean(mounted);
     retry.hidden = true;
     message.textContent = '載入工作區中…';
-    const reusable = mounted && (
-        (idx === 0 && !initialCaseBuild && mounted.querySelector('#tb > tr') &&
-         !mounted.querySelector('#tb').hasAttribute('data-needs-refresh')) ||
-        (idx === 1 && !studioSettlementDirty)
-    );
+    const reusable = mounted && idx === 0 && !initialCaseBuild &&
+        mounted.querySelector('#tb > tr') && !mounted.querySelector('#tb').hasAttribute('data-needs-refresh');
     if (reusable) {
         host.removeAttribute('aria-busy');
         return true;
