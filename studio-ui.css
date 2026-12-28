@@ -274,19 +274,9 @@ body[data-studio="main"] {
 [data-studio="main"] .app-nav-item .studio-icon { transition: scale 180ms var(--studio-ease); }
 [data-studio="main"] .app-nav-item:hover .studio-icon { scale: 1.08; }
 [data-studio="main"] .studio-mobile .studio-nav-indicator { border-radius: var(--studio-chip); }
-[data-studio="main"] .studio-page-enter:not([hidden]) { animation: studio-panel-in 200ms var(--studio-ease); }
-
-@keyframes studio-panel-in {
-    from { opacity: .8; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
-}
 
 @media (max-width: 767px) {
     [data-studio="main"] .studio-heading { margin-inline: 16px; padding: 10px 14px; border-radius: 18px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    [data-studio="main"] .studio-page-enter:not([hidden]) { animation: none; }
 }
 
 @media (forced-colors: active) {
@@ -332,4 +322,15 @@ body[data-studio="main"] {
 [data-case-loading] :is(.drag-handle, .btn-row-copy, .btn-row-del, .fill-handle) {
     pointer-events: none;
     opacity: .5;
+}
+
+/* Keep the table's geometry while offscreen row controls skip layout. */
+[data-studio="main"] #mainTable tbody tr { height: 52px; }
+[data-studio="main"] #mainTable tbody tr:not(.case-pinned):not(:focus-within) > td {
+    display: none !important;
+}
+[data-studio="main"] #settleTable tbody tr.st-item { height: 46px; }
+[data-studio="main"] #settleTable tbody tr.st-group { height: 38px; }
+[data-studio="main"] #settleTable tbody tr:is(.st-item, .st-group):not(.settle-pinned):not(:focus-within) > td {
+    display: none !important;
 }

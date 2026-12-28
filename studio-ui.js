@@ -104,6 +104,7 @@
                 if (emptyRow.style.display === 'none') return;
                 observer.disconnect();
                 clearTimeout(timeout);
+                emptyRow.classList.add('case-pinned');
                 input.focus({ preventScroll: true });
                 input.scrollIntoView({ block: 'nearest', inline: 'center' });
             }

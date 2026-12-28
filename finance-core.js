@@ -290,8 +290,7 @@ function itemSplit(d) {
     }
     const net = base + addon;
     const pct = v => net ? String(+((v / net) * 100).toFixed(1)) : '0';
-    const assign = (items.some(it => String(it.assign || '').includes('杰')) ? '杰' : '') + (items.some(it => String(it.assign || '').includes('魏')) ? '魏' : '');
-    return { base, c, b, p, pc: pct(c), pb: pct(b), pp: pct(p), assign };
+    return { base, c, b, p, pc: pct(c), pb: pct(b), pp: pct(p) };
 }
 
 // 把一個案子拆成「本案（或每個細項）」＋「每筆追加」，各自算稅；稅金加總會跟整筆的稅金對齊（避免四捨五入差 1 元）
@@ -349,7 +348,7 @@ function renderYearList() { const l=document.getElementById('yList'); l.innerHTM
 const studioRoutes = ['cases', 'settlement', 'monthly', 'billing', 'invoices', 'analytics', 'statement', 'quotation', 'contracts'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'fast-1';
+const studioAssetVersion = 'smooth-1';
 let studioStarted = false;
 let studioSelected = 0;
 let studioNavigation = 0;
@@ -484,7 +483,6 @@ async function switchSlide(idx, el, updateUrl = true) {
     const message = document.getElementById('studio-route-message');
     const tabs = document.querySelectorAll('.app-nav-item');
     const mounted = host.querySelector(`[data-studio-panel="${route}"]`);
-    const changed = !mounted || mounted.hidden;
     studioSelected = idx;
 
     if (updateUrl && idx !== studioRouteFromUrl()) {
@@ -502,6 +500,15 @@ async function switchSlide(idx, el, updateUrl = true) {
     status.hidden = Boolean(mounted);
     retry.hidden = true;
     message.textContent = '載入工作區中…';
+    const reusable = mounted && (
+        (idx === 0 && !initialCaseBuild && mounted.querySelector('#tb > tr') &&
+         !mounted.querySelector('#tb').hasAttribute('data-needs-refresh')) ||
+        (idx === 1 && !studioSettlementDirty)
+    );
+    if (reusable) {
+        host.removeAttribute('aria-busy');
+        return true;
+    }
     host.setAttribute('aria-busy', 'true');
 
     try {
@@ -512,7 +519,6 @@ async function switchSlide(idx, el, updateUrl = true) {
             host.append(panel);
             status.hidden = true;
         }
-        if (changed) panel.classList.add('studio-page-enter');
         // Paint the selected navigation item before a view builds its data rows.
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (navigation !== studioNavigation) return false;
@@ -768,7 +774,13 @@ async function manageVip(action) {
 }
 
 let currentMonthFilter = 'all';
-function setMonthFilter(m, el) { currentMonthFilter = m; document.querySelectorAll('.month-btn').forEach(b => b.classList.remove('active')); el.classList.add('active'); filterTable(); }
+function setMonthFilter(month, button) {
+    if (currentMonthFilter === month) return;
+    currentMonthFilter = month;
+    document.querySelectorAll('.month-btn').forEach(item => item.classList.toggle('active', item === button));
+    document.getElementById('input-view').scrollTop = 0;
+    filterTable(0, true);
+}
 
 function toggleAmountColumns() {
     const table = document.getElementById('mainTable');
@@ -781,7 +793,7 @@ function toggleAmountColumns() {
 window.toggleAmountColumns = toggleAmountColumns;
 
 
-function filterTable(delay = 250) {
+function filterTable(delay = 250, pinFirstRows = false) {
     clearTimeout(window.filterTimer1);
     const body = document.getElementById('tb');
     if (!body || body.closest('.page-content').hidden) return;
@@ -789,6 +801,7 @@ function filterTable(delay = 250) {
         let sc = activeVipFilter, sk = document.getElementById('fK').value.trim().toLowerCase(), rowCount = parseInt(localStorage.getItem(`rowCount_${curY}`)) || 65;
         let isFiltering = (sc !== "") || (sk !== ""), emptyVisible = 0, visibleUnpaid = 0;
         let terms = sk ? sk.split(/[\s,，]+/) : [];
+        let pinned = 0;
         for(let r=0; r<rowCount; r++) {
             let tr = document.getElementById(`r${r}`); if(!tr) continue;
             let d = getRowData(r);
@@ -807,6 +820,7 @@ function filterTable(delay = 250) {
             if (visible && hasData && unpaid > 0) visibleUnpaid++;
             const display = visible ? '' : 'none';
             if (tr.style.display !== display) tr.style.display = display;
+            if (pinFirstRows) tr.classList.toggle('case-pinned', visible && ++pinned <= 22);
         }
         let batchBtn = document.getElementById('simpleBatchBtn');
         if (isFiltering && visibleUnpaid > 0) { batchBtn.style.display = 'flex'; batchBtn.innerText = `⚡ 批次結清 (${visibleUnpaid}筆)`; } else { batchBtn.style.display = 'none'; }
@@ -908,6 +922,7 @@ function stPass(r, tests, except) {
     return true;
 }
 
+let settleRowObserver;
 const settlementClientOrder = new Intl.Collator('zh-Hant');
 const settlementCaseOrder = new Intl.Collator(undefined, { numeric: true });
 
@@ -993,7 +1008,17 @@ function stRender() {
             </tr>`;
         });
     });
+    settleRowObserver?.disconnect();
     body.innerHTML = html;
+    settleRowObserver = new IntersectionObserver(entries => {
+        for (const entry of entries) entry.target.classList.toggle('settle-pinned', entry.isIntersecting);
+    }, { root: body.closest('.table-scroll'), rootMargin: '440px 0px' });
+    const scroll = body.closest('.table-scroll');
+    const first = Math.max(0, Math.floor(scroll.scrollTop / 42) - 6);
+    for (const [index, row] of Array.from(body.rows).entries()) {
+        if (index >= first && index < first + 34) row.classList.add('settle-pinned');
+        settleRowObserver.observe(row);
+    }
     document.querySelectorAll('#settle-tb input[data-indet="1"]').forEach(cb => { cb.indeterminate = true; });
 
     const selAll = document.getElementById('settleSelectAll');
@@ -2706,14 +2731,10 @@ function buildCaseRowMarkup(r) {
         }
         cells.push(`<td class="${classes.join(' ')}"${hidden ? ' style="display:none"' : ''}>${content}</td>`);
 
-        if (c === 4) {
-            const assign = String(saved[22] || '');
-            const active = assign.includes('杰') ? 'active-chiu' : '';
-            cells.push(`<td class="calc-cell"><input type="hidden" id="r${r}c22" value="${qtEsc(assign)}"><div style="display:flex; justify-content:center"><span class="assign-badge ${active}" id="r${r}c22badgeChiu" onclick="toggleAssign(${r})" title="指派給邱仁杰">杰</span></div></td>`);
-        }
+        if (c === 4) cells.push('<td hidden></td>');
     }
     cells.push(`<td class="calc-cell"><div class="row-actions"><span class="btn-row-copy" onclick="duplicateProjectRow(${r})" title="複製此案件">⧉</span><span class="btn-row-del" onclick="deleteProjectRow(${r})" title="刪除此案件">✕</span></div></td>`);
-    return `<tr id="r${r}" ondragstart="handleDragStart.call(this,event)" ondragover="handleDragOver.call(this,event)" ondragleave="handleDragLeave.call(this,event)" ondrop="handleDrop.call(this,event)" ondragend="handleDragEnd.call(this,event)">${cells.join('')}</tr>`;
+    return `<tr id="r${r}" ${r < 24 ? 'class="case-pinned"' : ''} ondragstart="handleDragStart.call(this,event)" ondragover="handleDragOver.call(this,event)" ondragleave="handleDragLeave.call(this,event)" ondrop="handleDrop.call(this,event)" ondragend="handleDragEnd.call(this,event)">${cells.join('')}</tr>`;
 }
 
 let currentMainRow = null;
@@ -2877,11 +2898,11 @@ function duplicateProjectRow(r) {
     delete copy[16];
     delete copy[19];
     delete copy[21];
-    copy[22] = String(copy[22] || '').includes('杰') ? '杰' : '';
+    delete copy[22];
     if (Array.isArray(copy[28])) for (const item of copy[28]) {
         if (!item) continue;
         item.pp = 0;
-        item.assign = String(item.assign || '').includes('杰') ? '杰' : '';
+        delete item.assign;
     }
     copy[24] = '製'; copy[27] = [];
     recalcRowValues(copy);
@@ -2900,7 +2921,7 @@ function duplicateProjectRow(r) {
     setTimeout(() => {
         const tr = document.getElementById(`r${r + 1}`);
         const nameEl = document.getElementById(`r${r + 1}c3`);
-        if (tr) { tr.classList.add('row-flash'); tr.scrollIntoView({ block: 'nearest', inline: 'start' }); setTimeout(() => tr.classList.remove('row-flash'), 1600); }
+        if (tr) { tr.classList.add('case-pinned', 'row-flash'); tr.scrollIntoView({ block: 'nearest', inline: 'start' }); setTimeout(() => tr.classList.remove('row-flash'), 1600); }
         if (nameEl) { nameEl.focus({ preventScroll: true }); nameEl.select(); }
     }, 320);
     if (copy[25]) { recomputeContract(copy[25]); initTable(); filterTable(); }
@@ -3376,15 +3397,7 @@ function toggleSettled(r) {
 }
 window.toggleSettled = toggleSettled;
 
-function toggleAssign(r) {
-    if (itemList(getRowData(r)).length) { openAddonEditor(r); return; }
-    const hidden = document.getElementById(`r${r}c22`);
-    if (!hidden) return;
-    hidden.value = hidden.value.includes('杰') ? hidden.value.replaceAll('杰', '') : '杰' + hidden.value;
-    document.getElementById(`r${r}c22badgeChiu`)?.classList.toggle('active-chiu', hidden.value.includes('杰'));
-    calc(r, 22, true);
-}
-window.toggleAssign = toggleAssign;
+
 
 function toggleDoneFlag(r) {
     const hidden = document.getElementById(`r${r}c24`);
@@ -3393,6 +3406,14 @@ function toggleDoneFlag(r) {
     calc(r, 24, true);
 }
 window.toggleDoneFlag = toggleDoneFlag;
+
+function reflectCompletedCase(row) {
+    const tr = document.getElementById(`r${row}`);
+    if (!tr) return;
+    document.getElementById(`r${row}c24`).value = '完';
+    document.getElementById(`r${row}c24badge`).classList.add('active');
+    tr.classList.toggle('is-all-done', tr.classList.contains('is-settled'));
+}
 
 // ---------- 追加費用：案件明細上的小標籤＋編輯視窗 ----------
 // V3.81 分潤檢查只看一件事：公司％＋老闆％＋夥伴％ 加起來是不是 100。不限定任何比例
@@ -3436,8 +3457,8 @@ function jumpToSplitWarn() {
     if (!rows.length) { qtToast('目前畫面上的分潤都對，可能要切到「全部月份」才看得到'); return; }
     window._splitJump = ((window._splitJump ?? -1) + 1) % rows.length;
     const tr = rows[window._splitJump];
+    tr.classList.add('case-pinned', 'row-flash');
     tr.scrollIntoView({ block: 'center' });
-    tr.classList.add('row-flash');
     setTimeout(() => tr.classList.remove('row-flash'), 1600);
     const r = tr.id.replace('r', '');
     const target = tr.querySelector('td.split-warn input');
@@ -3481,7 +3502,7 @@ function refreshAddonChip(r) {
     } else {
         chip.textContent = (items.length ? `${items.length}項` : '') + (list.length ? `${items.length ? ' ' : ''}+${addonShort(sum)}` : '');
         const lines = [];
-        if (items.length) lines.push('細項：', ...items.map(it => `・${String(it.name || '').trim() || '項目'}　$${addonNum(it.amount).toLocaleString()}${String(it.assign || '').includes('杰') ? '（杰）' : ''}`));
+        if (items.length) lines.push('細項：', ...items.map(it => `・${String(it.name || '').trim() || '項目'}　$${addonNum(it.amount).toLocaleString()}`));
         if (list.length) lines.push('追加：', ...list.map(a => `・${String(a.desc || '').trim() || '追加費用'}　$${addonNum(a.amount).toLocaleString()}`));
         chip.title = lines.join('\n');
     }
@@ -3512,9 +3533,6 @@ function renderCeItems() {
         <div class="ce-item-row ${bad ? 'bad' : ''}" ${bad ? `title="含已封存比例的分潤合計為 ${pctSumText(it.pc, it.pb, it.pp)}%，要剛好 100%"` : ''}>
             <input type="text" value="${qtEsc(it.name)}" oninput="window._addonDraft.lines[${i}].name=this.value">
             <input type="number" class="num" value="${qtEsc(it.amount)}" onwheel="this.blur()" oninput="window._addonDraft.lines[${i}].amount=this.value; updateAddonSum()">
-            <div class="ce-assign">
-                <span class="assign-badge ${it.assign.includes('杰') ? 'active-chiu' : ''}" onclick="ceToggleAssign(${i}, '杰')">杰</span>
-            </div>
             <input type="number" class="num pct" value="${qtEsc(it.pc)}" onwheel="this.blur()" oninput="cePct(${i}, 'pc', this.value)">
             <input type="number" class="num pct" value="${qtEsc(it.pb)}" onwheel="this.blur()" oninput="cePct(${i}, 'pb', this.value)">
             <button onclick="ceRemoveItem(${i})" title="刪除這項">✕</button>
@@ -3531,11 +3549,6 @@ function cePct(i, key, v) {
     rowEl.classList.toggle('bad', !!bad);
     rowEl.title = bad ? `含已封存比例的分潤合計為 ${pctSumText(it.pc, it.pb, it.pp)}%，要剛好 100%` : '';
     updateAddonSum();
-}
-function ceToggleAssign(i) {
-    const item = window._addonDraft.lines[i];
-    item.assign = item.assign.includes('杰') ? item.assign.replaceAll('杰', '') : '杰' + item.assign;
-    renderCeItems();
 }
 function ceAddItem() {
     const lines = window._addonDraft.lines;
@@ -3632,7 +3645,7 @@ async function saveAddonEditor() {
     if (d[25]) { recomputeContract(d[25]); initTable(); }
     qtToast('已儲存案件內容');
 }
-Object.assign(window, { refreshAddonChip, openAddonEditor, renderCeItems, cePct, ceToggleAssign, ceAddItem, ceRemoveItem, renderAddonList, updateAddonSum, addonAddRow, addonAddPreset, addonRemoveRow, closeAddonEditor, saveAddonEditor });
+Object.assign(window, { refreshAddonChip, openAddonEditor, renderCeItems, cePct, ceAddItem, ceRemoveItem, renderAddonList, updateAddonSum, addonAddRow, addonAddPreset, addonRemoveRow, closeAddonEditor, saveAddonEditor });
 
 function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
@@ -3796,9 +3809,6 @@ function calc(r, c, save=true) {
         s(9, String(iSplit.base));
         const disc = itemDiscountPercent(rowForItems);
         s(26, disc < 100 ? String(itemRawSum(rowForItems)) : '');
-        s(22, iSplit.assign);
-        const cb = document.getElementById(`r${r}c22badgeChiu`);
-        if (cb) cb.classList.toggle('active-chiu', iSplit.assign.includes('杰'));
     }
     let addonTotal = addonSum(getRowData(r));
     let net = (parseFloat(String(g(9)).replace(/,/g,'')) || 0) + addonTotal, tax = g(7) ? Math.round(net*0.05) : 0, total = net + tax;
@@ -3847,7 +3857,7 @@ function calc(r, c, save=true) {
     
     if(save) {
         let existingRow = getRowData(r);
-        setRowData(r, {...existingRow, 0:g(0), 1:g(1), 2:g(2), 3:g(3), 4:g(4), 5:g(5), 6:g(6), 7:g(7), 8:g(8), 9:g(9), 10:g(10), 11:g(11), 12:g(12), 13:rem, 14:g(14), 15:g(15), 16:g(16), 17:g(17), 18:g(18), 19:g(19), 20:g(20), 22:g(22), 24:g(24), 25:g(25), 26:g(26)});
+        setRowData(r, {...existingRow, 0:g(0), 1:g(1), 2:g(2), 3:g(3), 4:g(4), 5:g(5), 6:g(6), 7:g(7), 8:g(8), 9:g(9), 10:g(10), 11:g(11), 12:g(12), 13:rem, 14:g(14), 15:g(15), 16:g(16), 17:g(17), 18:g(18), 19:g(19), 20:g(20), 24:g(24), 25:g(25), 26:g(26)});
         
         if(window.calcTimer1) clearTimeout(window.calcTimer1);
         const editedYear = curY;
@@ -4900,6 +4910,7 @@ document.addEventListener('keydown', function(e) {
     
     if (nextId) { 
         let el = document.getElementById(nextId);
+        if (!isInv) el?.closest('tr')?.classList.add('case-pinned');
         if (!isInv && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
             const direction = e.key === 'ArrowLeft' ? -1 : 1;
             let column = c + direction;
