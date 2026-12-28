@@ -1,0 +1,61 @@
+<div class="page-content" data-studio-panel="statement">
+            <div class="white-card" style="padding: 30px; overflow-y: auto; display: block;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 12px;">
+                    <h2 style="margin: 0; font-weight: 900; color: var(--text-main);">📝 夥伴結算單</h2>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div class="role-btn-group" style="display: flex; border-left: none; padding-left: 0; margin-left: 0;">
+                            <button class="role-btn statement-role-btn" onclick="setStatementRole('公司', this)">公司</button>
+                            <button class="role-btn statement-role-btn" onclick="setStatementRole('老闆', this)">老闆</button>
+                            <button class="role-btn statement-role-btn active" onclick="setStatementRole('夥伴', this)">夥伴</button>
+                        </div>
+                        <button class="settle-pill-btn primary" onclick="downloadStatementPDF()">📥 匯出結算單 PDF</button>
+                    </div>
+                </div>
+                <p style="color: var(--mid); font-size: 13px; margin: 0 0 24px 0;">會自動帶入「分潤結算」頁目前勾選的項目，再加上你自己填的額外項目（交通費、雜支...等），合併成一張結算單。</p>
+
+                <h3 style="font-size: 14px; color: var(--mid); margin-bottom: 10px;">✅ 已選取的分潤項目（來自「分潤結算」頁）</h3>
+                <div id="statement-settle-summary" style="background: #FFF; border: 1px solid var(--card-border); border-radius: 12px; padding: 4px 16px; margin-bottom: 28px;"></div>
+
+                <h3 style="font-size: 14px; color: var(--mid); margin-bottom: 10px;">➕ 額外項目（交通費、雜支...等）</h3>
+                <div style="display: flex; gap: 8px; margin-bottom: 10px; align-items: center;">
+                    <input type="text" id="extraItemDesc" placeholder="項目說明（例如：交通費）" style="flex: 2; height: 40px; border-radius: 10px; border: 1px solid var(--card-border); padding: 0 14px; font-size: 13px; font-weight: 700; outline: none; box-sizing: border-box;">
+                    <input type="number" id="extraItemAmount" placeholder="金額" style="flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--card-border); padding: 0 14px; font-size: 13px; font-weight: 700; outline: none; box-sizing: border-box;">
+                    <label class="settle-pill-btn" style="cursor:pointer; flex-shrink:0; display:flex; align-items:center; gap:4px;" title="附上收據/憑證照片">
+                        📷 附圖
+                        <input type="file" id="extraItemImage" accept="image/*" style="display:none;" onchange="previewExtraItemImage()">
+                    </label>
+                    <button class="settle-pill-btn primary" onclick="addExtraItem()" style="flex-shrink: 0;">+ 新增</button>
+                </div>
+                <div id="extraItemImagePreviewWrap" style="display:none; align-items:center; gap:10px; margin-bottom: 14px;">
+                    <img id="extraItemImagePreview" style="height:44px; border-radius:8px; border:1px solid var(--card-border); object-fit:cover;">
+                    <span onclick="clearExtraItemImage()" style="cursor:pointer; color:#D32F2F; font-size:12px; font-weight:700;">✕ 移除圖片</span>
+                </div>
+                <div id="extra-items-list" style="background: #FFF; border: 1px solid var(--card-border); border-radius: 12px; padding: 4px 16px; margin-bottom: 24px;"></div>
+
+                <div style="text-align: right; font-size: 24px; font-weight: 900; color: var(--primary); border-top: 1px solid var(--card-border); padding-top: 20px;">
+                    結算總額：$ <span id="statement-grand-total">0</span>
+                </div>
+
+                <div id="statement-export-content" style="display: none; background: white; padding: 40px; color: #1D1D1F; font-family: 'Inter', sans-serif;">
+                    <h2 id="statement-export-title" style="text-align: center; font-weight: 900; font-size: 26px; margin-bottom: 24px;">夥伴結算單</h2>
+
+                    <div id="statement-export-settle-section">
+                        <h3 style="font-size: 16px; font-weight: 900; margin: 0 0 10px 0; border-left: 4px solid #007AFF; padding-left: 10px;">分潤項目</h3>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed;">
+                            <colgroup><col><col style="width: 130px;"></colgroup>
+                            <tbody id="statement-export-settle-tb"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="statement-export-extra-section" style="margin-top: 28px;">
+                        <h3 style="font-size: 16px; font-weight: 900; margin: 0 0 10px 0; border-left: 4px solid #FF9500; padding-left: 10px;">其他</h3>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed;">
+                            <colgroup><col><col style="width: 130px;"></colgroup>
+                            <tbody id="statement-export-extra-tb"></tbody>
+                        </table>
+                    </div>
+
+                    <div style="text-align: right; margin-top: 28px; font-size: 22px; font-weight: 900; color: #007AFF;">結算總額：<span id="statement-export-total">$ 0</span></div>
+                </div>
+            </div>
+        </div>

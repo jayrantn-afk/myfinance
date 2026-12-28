@@ -1,0 +1,37 @@
+<div class="page-content" data-studio-panel="cases">
+            <div class="white-card">
+                <div class="month-nav-wrapper">
+                    <div class="month-nav" style="justify-content: space-between; display: flex;">
+                        <div style="display: flex; gap: 8px; overflow-x: auto;">
+                            <button class="month-btn active" onclick="setMonthFilter('all', this)">全部月份</button>
+                            <button class="month-btn" onclick="setMonthFilter('01', this)">1月</button>
+                            <button class="month-btn" onclick="setMonthFilter('02', this)">2月</button>
+                            <button class="month-btn" onclick="setMonthFilter('03', this)">3月</button>
+                            <button class="month-btn" onclick="setMonthFilter('04', this)">4月</button>
+                            <button class="month-btn" onclick="setMonthFilter('05', this)">5月</button>
+                            <button class="month-btn" onclick="setMonthFilter('06', this)">6月</button>
+                            <button class="month-btn" onclick="setMonthFilter('07', this)">7月</button>
+                            <button class="month-btn" onclick="setMonthFilter('08', this)">8月</button>
+                            <button class="month-btn" onclick="setMonthFilter('09', this)">9月</button>
+                            <button class="month-btn" onclick="setMonthFilter('10', this)">10月</button>
+                            <button class="month-btn" onclick="setMonthFilter('11', this)">11月</button>
+                            <button class="month-btn" onclick="setMonthFilter('12', this)">12月</button>
+                        </div>
+                        <button id="sortByClientBtn" class="month-btn" onclick="sortRowsByClient()" title="把整年的案子依客戶名稱重新排好" style="flex-shrink:0;">依客戶排列</button>
+                        <button id="toggleAmountsBtn" class="month-btn" onclick="toggleAmountColumns()" title="收合/展開公司、老闆、夥伴金額欄" style="flex-shrink:0;"><i class="fas fa-eye-slash"></i> 分潤金額</button>
+                        <div style="display:flex; align-items:center; gap:12px; flex-shrink:0; padding:0 6px; font-size:11px; font-weight:700; color:var(--light);">
+                            <span style="display:flex; align-items:center; gap:4px;"><span style="width:10px;height:10px;border-radius:50%;background:#10B981;display:inline-block;"></span>完成</span>
+                            <span style="display:flex; align-items:center; gap:4px;"><span style="width:10px;height:10px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>結清</span>
+                            <span style="display:flex; align-items:center; gap:4px;"><span style="width:10px;height:10px;border-radius:50%;background:#8E24C9;display:inline-block;"></span>分潤</span>
+                            <span id="split-warn-badge" class="split-warn-badge" style="display:none;" onclick="jumpToSplitWarn()" title="點一下跳到下一筆"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-scroll" id="input-view">
+                    <table id="mainTable">
+                        <thead><tr><th style="width:25px"></th><th style="width:70px">年月</th><th style="width:45px">編號</th><th style="width:80px">客戶</th><th style="width:250px">案件名稱</th><th style="width:70px">類型</th><th style="width:55px">指派</th><th style="width:80px">交件日</th><th style="display:none;">付款</th><th style="width:45px">發票</th><th style="width:50px">訂金</th><th style="width:80px">未稅額</th><th style="width:70px">稅金</th><th style="width:80px">含稅總額</th><th style="display:none;">尾款</th><th style="display:none;">未收金額</th><th style="width:65px">公司%</th><th style="width:65px">老闆%</th><th style="width:65px">夥伴%</th><th class="amt-col" style="width:80px">公司金額</th><th class="amt-col" style="width:80px">老闆金額</th><th class="amt-col" style="width:80px">夥伴金額</th><th style="width:60px">備註</th><th style="display:none;">付夥伴</th><th style="width:58px"></th></tr></thead>
+                        <tbody id="tb"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>

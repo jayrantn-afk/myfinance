@@ -1,0 +1,53 @@
+<div class="page-content" data-studio-panel="analytics">
+            <div class="dashboard-container">
+                <div class="dashboard-header">
+                    <div class="dashboard-title-wrap">
+                        <div class="dashboard-title-line"></div>
+                        <div class="dashboard-title">營運數據中心</div>
+                    </div>
+                    
+                    <div class="db-controls">
+                        <div class="db-custom-select-container">
+                            <div class="db-custom-trigger" id="dbFilterTrigger" onclick="document.getElementById('dbFilterMenu').classList.toggle('active'); event.stopPropagation();">
+                                <span id="dbFilterText">年度總結</span>
+                                <span style="font-size: 10px; margin-left: 8px;">▼</span>
+                            </div>
+                            <div class="db-custom-menu" id="dbFilterMenu">
+                                <div class="db-custom-option active" onclick="selectDashboardMonth('all', '年度總結', this)">年度總結</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('01', '1月', this)">1月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('02', '2月', this)">2月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('03', '3月', this)">3月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('04', '4月', this)">4月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('05', '5月', this)">5月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('06', '6月', this)">6月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('07', '7月', this)">7月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('08', '8月', this)">8月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('09', '9月', this)">9月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('10', '10月', this)">10月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('11', '11月', this)">11月</div>
+                                <div class="db-custom-option" onclick="selectDashboardMonth('12', '12月', this)">12月</div>
+                            </div>
+                            <input type="hidden" id="dbMonthFilter" value="all">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div class="kpi-title">總案件數</div><div class="kpi-value" id="kpi-proj" style="color: #1D1D1F;">0</div></div>
+                    <div class="kpi-card"><div class="kpi-title">總營收 (含稅)</div><div class="kpi-value" id="kpi-rev" style="color: #007AFF;">$ 0</div></div>
+                    <div class="kpi-card"><div class="kpi-title">已收金額 (訂金+尾款)</div><div class="kpi-value" id="kpi-col" style="color: #00D26A;">$ 0</div></div>
+                    <div class="kpi-card"><div class="kpi-title">待收餘額</div><div class="kpi-value" id="kpi-pen" style="color: #FF3B30;">$ 0</div></div>
+                </div>
+
+                <div class="chart-grid">
+                    <div class="chart-card">
+                        <div class="chart-title">案件類型營收佔比</div>
+                        <div class="chart-canvas-wrap"><canvas id="pieChart" role="img" aria-label="案件類型營收佔比"></canvas><p class="studio-chart-empty" id="studio-pie-empty" hidden>這個期間沒有可顯示的營收</p></div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-title" id="db-bar-title">每月營收（未稅）</div>
+                        <div class="chart-canvas-wrap"><canvas id="barChart" role="img" aria-label="未稅營收"></canvas><p class="studio-chart-empty" id="studio-bar-empty" hidden>這個期間沒有營收紀錄</p></div>
+                    </div>
+                </div>
+            </div>
+        </div>

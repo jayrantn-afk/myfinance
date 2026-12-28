@@ -1,0 +1,87 @@
+<div class="page-content" data-studio-panel="settlement">
+            <div class="white-card st-page">
+                <div class="st-head">
+                    <div class="st-title"><h2>分潤結算</h2><span class="st-year" id="st-year-label"></span></div>
+                    <div class="st-seg" id="st-role-seg" role="tablist" aria-label="看誰的分潤">
+                        <button data-role="公司" onclick="setRole('公司', this)">公司</button>
+                        <button data-role="老闆" onclick="setRole('老闆', this)">老闆</button>
+                        <button data-role="夥伴" onclick="setRole('夥伴', this)">夥伴</button>
+                    </div>
+                </div>
+
+                <div class="st-toolbar">
+                    <div class="st-dd" data-dd="month">
+                        <button class="st-dd-btn" id="st-btn-month" onclick="stOpenDD('month', event)"><span class="st-dd-k">月份</span><span class="st-dd-v" id="st-v-month">全年</span><span class="st-caret">▾</span></button>
+                        <div class="st-pop" id="st-pop-month"></div>
+                    </div>
+                    <div class="st-dd" data-dd="client">
+                        <button class="st-dd-btn" id="st-btn-client" onclick="stOpenDD('client', event)"><span class="st-dd-k">客戶</span><span class="st-dd-v" id="st-v-client">全部</span><span class="st-caret">▾</span></button>
+                        <div class="st-pop st-pop-wide" id="st-pop-client">
+                            <input type="text" id="st-client-search" class="st-pop-search" placeholder="找客戶…" autocomplete="off" oninput="stRenderPop('client')">
+                            <div id="st-client-list" class="st-pop-scroll"></div>
+                            <div class="st-pop-foot"><button onclick="stPick('clientAll')">不限客戶</button><button class="strong" onclick="stCloseDD()">完成</button></div>
+                        </div>
+                    </div>
+                    <div class="st-dd" data-dd="status">
+                        <button class="st-dd-btn" id="st-btn-status" onclick="stOpenDD('status', event)"><span class="st-dd-k">狀態</span><span class="st-dd-v" id="st-v-status">全部</span><span class="st-caret">▾</span></button>
+                        <div class="st-pop" id="st-pop-status"></div>
+                    </div>
+                    <input type="text" id="st-search" class="st-search" placeholder="搜尋編號、客戶、案名" autocomplete="off" oninput="stOnSearch(this.value)">
+                    <button class="st-clear" id="st-reset" onclick="stResetFilters()">清除篩選</button>
+                    <div class="st-dd st-dd-right" data-dd="view">
+                        <button class="st-dd-btn st-dd-plain" id="st-btn-view" onclick="stOpenDD('view', event)">檢視<span class="st-caret">▾</span></button>
+                        <div class="st-pop st-pop-right" id="st-pop-view"></div>
+                    </div>
+                </div>
+
+                <div class="st-list table-scroll" id="settle-table-scroll">
+                    <table id="settleTable" class="st-table">
+                        <thead>
+                            <tr>
+                                <th style="width:48px;"><input type="checkbox" id="settleSelectAll" onchange="toggleAllSettle(this)" title="勾選目前畫面上全部"></th>
+                                <th style="width:90px;">編號</th>
+                                <th style="text-align:left;">案名</th>
+                                <th style="width:16%;" id="st-col-third">客戶</th>
+                                <th style="width:150px;">狀態</th>
+                                <th style="width:80px;" id="sP">%</th>
+                                <th style="width:130px; text-align:right; padding-right:24px;" id="sA">金額</th>
+                            </tr>
+                        </thead>
+                        <tbody id="settle-tb"></tbody>
+                    </table>
+                </div>
+
+                <div class="st-actionbar">
+                    <div class="st-action-left" id="st-action-left"></div>
+                    <div class="st-action-right" id="st-action-right">
+                        <button class="st-btn" id="st-btn-paid" onclick="stMarkPartnerPaid()">標記已分潤</button>
+                        <button class="st-btn" id="exportSettlePdfBtn" onclick="downloadSettlePDF()">匯出對帳單 PDF</button>
+                        <button class="st-btn st-btn-primary" onclick="stGoStatement()">做成結算單 →</button>
+                    </div>
+                </div>
+
+                <div id="settle-export-content" style="display: none; background: white; padding: 40px; color: #1D1D1F; font-family: 'Inter', sans-serif;">
+                    <h2 id="settle-export-title" style="text-align: center; font-weight: 900; font-size: 28px; margin-bottom: 20px; letter-spacing: 1px;">對帳單</h2>
+                    <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 14px; table-layout: fixed;">
+                        <thead style="background: #F4F7F6;">
+                            <tr>
+                                <th style="padding: 12px; border-bottom: 2px solid #007AFF;">年月</th>
+                                <th style="padding: 12px; border-bottom: 2px solid #007AFF;">編號</th>
+                                <th style="padding: 12px; border-bottom: 2px solid #007AFF;">客戶</th>
+                                <th style="padding: 12px; border-bottom: 2px solid #007AFF; text-align: center;">案名</th>
+                                <th id="pdf-th-p" style="padding: 12px; border-bottom: 2px solid #007AFF; color: #007AFF;">夥伴 %</th>
+                                <th id="pdf-th-a" style="padding: 12px; border-bottom: 2px solid #007AFF; color: #007AFF;">金額 $</th>
+                            </tr>
+                        </thead>
+                        <tbody id="settle-export-tb"></tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="6" style="text-align: right; padding-top: 30px; font-size: 22px; font-weight: 900; color: #007AFF; border: none;">
+                                    <span id="settle-export-total">結算總額：$ 0</span>
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>

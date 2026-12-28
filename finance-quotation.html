@@ -1,0 +1,91 @@
+<div class="page-content qt-wrap" data-studio-panel="quotation">
+            <div class="white-card qt-page">
+                <div class="qt-toolbar">
+                    <div class="qt-toolbar-left">
+                        <h2>📃 報價單</h2>
+                        <span id="qt-status-chip" class="qt-status-chip">新報價單</span>
+                    </div>
+                    <div class="qt-toolbar-right">
+                        <button class="qt-btn ghost" onclick="newQuotation()">＋ 新報價單</button>
+                        <div style="position:relative;">
+                            <button class="qt-btn ghost" onclick="toggleQuoteImportMenu(event)">📂 匯入舊報價單</button>
+                            <div id="quote-import-menu">
+                                <input type="text" id="quote-import-search" autocomplete="off" oninput="renderQuoteImportMenu()">
+                                <div id="quote-import-list"></div>
+                            </div>
+                        </div>
+                        <button class="qt-btn ghost" onclick="saveQuotationAsNew()" title="複製目前內容，存成另一份新的報價單">📄 另存新份</button>
+                        <button class="qt-btn ghost" onclick="manualSaveQuotation()">💾 儲存</button>
+                        <button class="qt-btn gold" onclick="downloadQuotationPDF(this)">📥 匯出 PDF</button>
+                    </div>
+                </div>
+
+                <div class="qt-body">
+                    <div class="qt-editor">
+                        <section class="qe-block">
+                            <div class="qe-head"><h3>基本資料</h3></div>
+                            <div class="qe-basic">
+                                <div class="qt-field qe-wide"><label for="qt-title">案件標題</label><input type="text" id="qt-title" class="qt-input qe-title" oninput="onQtFormChange()"></div>
+                                <div class="qt-field qe-wide"><label for="qt-subtitle">副標</label><input type="text" id="qt-subtitle" class="qt-input" oninput="onQtFormChange()"></div>
+                                <div class="qt-field"><label for="qt-client">客戶名稱</label><input type="text" id="qt-client" list="qt-client-list" class="qt-input" autocomplete="off" oninput="onQtFormChange()"><datalist id="qt-client-list"></datalist></div>
+                                <div class="qt-field"><label for="qt-validity">報價效期</label><input type="text" id="qt-validity" class="qt-input" oninput="onQtFormChange()"></div>
+                                <div class="qt-field"><label for="qt-window">案件窗口</label><input type="text" id="qt-window" class="qt-input" oninput="onQtFormChange()"></div>
+                                <div class="qt-field"><label for="qt-days">製作天數</label><input type="text" id="qt-days" class="qt-input" oninput="onQtFormChange()"></div>
+                                <div class="qt-field"><label for="qt-no">報價單號</label><div class="qt-inline"><input type="text" id="qt-no" class="qt-input" oninput="onQtFormChange()"><button class="qt-icon-btn" onclick="regenerateQuoteNo()" title="依報價日期重新產生單號">↻</button></div></div>
+                                <div class="qt-field"><label for="qt-date">報價日期</label><input type="date" id="qt-date" class="qt-input" onchange="onQtFormChange()"></div>
+                            </div>
+                        </section>
+
+                        <section class="qe-block">
+                            <div class="qe-head"><h3>服務項目</h3><button class="qt-mini-btn dark" onclick="addQuotationItem()">＋ 新增項目</button></div>
+                            <div class="qe-items-head"><span></span><span>服務項目</span><span>製作內容</span><span>規格／數量</span><span class="r">金額</span><span></span></div>
+                            <div id="qt-items-list"></div>
+                        </section>
+
+                        <div class="qe-bottom">
+                            <section class="qe-block qe-terms">
+                                <div class="qe-head">
+                                    <h3>合作與交付說明</h3>
+                                    <div class="qt-inline">
+                                        <button class="qt-mini-btn" onclick="applyDefaultTermsClick()">套用預設條款</button>
+                                        <button class="qt-mini-btn" onclick="saveDefaultTerms()">存成預設條款</button>
+                                    </div>
+                                </div>
+                                <div class="qe-terms-grid">
+                                    <div class="qt-field"><label for="qt-term-basis">製作基準</label><textarea id="qt-term-basis" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
+                                    <div class="qt-field"><label for="qt-term-revision">修改次數</label><textarea id="qt-term-revision" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
+                                    <div class="qt-field"><label for="qt-term-addon">追加項目</label><textarea id="qt-term-addon" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
+                                    <div class="qt-field"><label for="qt-term-payment">付款方式</label><textarea id="qt-term-payment" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
+                                    <div class="qt-field qe-span-all"><label for="qt-term-exclude">不含項目</label><textarea id="qt-term-exclude" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
+                                </div>
+                            </section>
+
+                            <section class="qe-block qe-amount">
+                                <div class="qe-head"><h3>金額</h3></div>
+                                <div class="qt-sum-row"><span>未稅小計</span><b>$ <span id="qt-subtotal">0</span></b></div>
+                                <label class="qt-sum-row" style="cursor:pointer;">
+                                    <span style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="qt-include-tax" checked onchange="onQtFormChange()" style="accent-color:#1D1D1F; width:16px; height:16px; cursor:pointer;">加收營業稅 5%</span>
+                                    <b>$ <span id="qt-tax">0</span></b>
+                                </label>
+                                <div class="qt-sum-row">
+                                    <span>優惠後金額</span>
+                                    <input type="number" id="qt-discount-final" min="0" oninput="if(this.value<0)this.value=0; onQtFormChange()" onwheel="this.blur()" class="qe-disc-input">
+                                </div>
+                                <div id="qt-orig-line" class="qt-sum-row" style="display:none;"><span>原價</span><b style="text-decoration:line-through; color:var(--light);">$ <span id="qt-orig-total">0</span></b></div>
+                                <div id="qt-disc-amt-line" class="qt-sum-row" style="display:none; color:#D32F2F;"><span style="font-weight:900;">優惠折扣</span><b style="color:#D32F2F; font-size:16px; font-weight:900;">-<span id="qt-disc-amt">0</span></b></div>
+                                <div id="qt-disc-net-line" class="qt-sum-row" style="display:none;"><span>優惠後未稅</span><b>$ <span id="qt-disc-net">0</span></b></div>
+                                <div id="qt-disc-tax-line" class="qt-sum-row" style="display:none;"><span>優惠後營業稅 5%</span><b>$ <span id="qt-disc-tax">0</span></b></div>
+                                <div class="qt-sum-total"><span id="qt-total-label">總價（含稅）</span><span>$ <span id="qt-total">0</span></span></div>
+                            </section>
+                        </div>
+                    </div>
+
+                    <div class="qt-preview-pane" id="qt-preview-pane">
+                        <div class="qt-preview-head" id="qt-preview-head"><span id="qt-preview-scale"></span></div>
+                        <div id="qt-preview-scaler"><div id="qt-preview-paper" class="qt-doc"></div></div>
+                    </div>
+                </div>
+
+                <div id="qt-export-content" class="qt-doc" style="display:none;"></div>
+            </div>
+        </div>

@@ -294,3 +294,28 @@ body[data-studio="main"] {
     [data-studio="main"] .app-nav-item[aria-current],
     [data-studio="main"] .studio-mobile button:is([aria-current], .studio-current) { color: LinkText; }
 }
+
+.studio-route-status {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 12px;
+    padding: 24px;
+    text-align: center;
+    color: var(--studio-muted);
+    font-size: 14px;
+}
+.studio-route-status[hidden],
+.studio-route-status button[hidden] { display: none; }
+.studio-route-status button {
+    border: 1px solid var(--studio-line);
+    border-radius: var(--studio-control);
+    background: var(--studio-surface);
+    color: var(--studio-blue-deep);
+    padding: 8px 18px;
+    font: inherit;
+    cursor: pointer;
+}

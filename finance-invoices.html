@@ -1,0 +1,21 @@
+<div class="page-content" data-studio-panel="invoices">
+            <div class="white-card">
+                <div class="month-nav-wrapper">
+                    <div class="month-nav">
+                        <button class="month-btn active" onclick="selectInvPeriod('all', this)">全部期別</button>
+                        <button class="month-btn" onclick="selectInvPeriod('1-2月', this)">1-2月</button>
+                        <button class="month-btn" onclick="selectInvPeriod('3-4月', this)">3-4月</button>
+                        <button class="month-btn" onclick="selectInvPeriod('5-6月', this)">5-6月</button>
+                        <button class="month-btn" onclick="selectInvPeriod('7-8月', this)">7-8月</button>
+                        <button class="month-btn" onclick="selectInvPeriod('9-10月', this)">9-10月</button>
+                        <button class="month-btn" onclick="selectInvPeriod('11-12月', this)">11-12月</button>
+                    </div>
+                </div>
+                <div class="table-scroll">
+                    <table id="invoiceTable">
+                        <thead><tr><th style="width:25px"></th><th style="display:none;">期別</th><th style="width:120px">發票號碼</th><th style="width:120px">客戶名稱</th><th style="width:120px">統編</th><th style="width:130px">開立日期</th><th style="width:120px">未稅金額</th><th style="width:100px">稅金</th><th style="width:120px">含稅總額</th><th style="width:200px">備註</th></tr></thead>
+                        <tbody id="inv-tb"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>

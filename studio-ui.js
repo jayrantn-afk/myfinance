@@ -86,8 +86,8 @@
     breakpoint.addEventListener('change', () => setMenu(false));
 
     for (const button of document.querySelectorAll('[data-studio-add]')) {
-        button.addEventListener('click', () => {
-            entries[0].click();
+        button.addEventListener('click', async () => {
+            if (!await switchSlide(0)) return;
             const search = document.getElementById('fK');
             search.value = '';
             if (activeVipFilter) toggleVipFilter(activeVipFilter);
