@@ -1419,7 +1419,7 @@ function renderStatement() {
 }
 window.renderStatement = renderStatement;
 
-async function downloadStatementPDF() {
+async function downloadStatementPDF(btn = window.event?.currentTarget) {
     if (!await prepareStudioPdf()) return;
     if (window.settleCheckedIdxs.size === 0 && extraItems.length === 0) {
         await uiAlert("目前沒有任何項目可以匯出，請先到「分潤結算」頁勾選項目，或在這頁新增額外項目。");
@@ -1471,8 +1471,7 @@ async function downloadStatementPDF() {
     document.getElementById('statement-export-total').innerText = `$ ${total.toLocaleString()}`;
     document.getElementById('statement-export-title').innerText = `${curY}年 夥伴結算單（${role}）`;
 
-    const btn = event ? event.target : null;
-    let originalText = btn ? btn.innerHTML : null;
+    const originalText = btn ? btn.innerHTML : null;
     if (btn) { btn.innerHTML = "⏳ 正在處理..."; btn.style.pointerEvents = 'none'; btn.style.opacity = '0.7'; }
 
     const el = document.getElementById('statement-export-content');
