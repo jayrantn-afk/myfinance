@@ -1,0 +1,48 @@
+<section class="page-content overview-page" data-studio-panel="overview" aria-label="工作總覽">
+    <section class="overview-hero" aria-labelledby="overview-heading">
+        <div>
+            <p class="overview-period" id="overview-period"></p>
+            <h2 id="overview-heading">工作室總覽</h2>
+        </div>
+        <div class="overview-actions">
+            <button type="button" data-overview-route="3">請款系統</button>
+            <button type="button" class="overview-primary" data-overview-route="0">案件明細 <span aria-hidden="true">→</span></button>
+        </div>
+    </section>
+
+    <dl class="overview-stats">
+        <div class="overview-card"><dt id="overview-scheduled-label">本月排程</dt><dd id="overview-scheduled">0</dd></div>
+        <div class="overview-card"><dt>製作中</dt><dd id="overview-active">0</dd></div>
+        <div class="overview-card"><dt>已逾期</dt><dd id="overview-overdue">0</dd></div>
+        <div class="overview-card"><dt>急件</dt><dd id="overview-urgent">0</dd></div>
+    </dl>
+
+    <div class="overview-content">
+        <section class="overview-card overview-trend-card" aria-labelledby="overview-trend-title">
+            <div class="overview-card-heading">
+                <h3 id="overview-trend-title">案量趨勢</h3>
+                <div class="overview-segment" role="group" aria-label="案量統計方式">
+                    <button type="button" data-overview-chart="year" aria-pressed="true">每月</button>
+                    <button type="button" data-overview-chart="month" aria-pressed="false">每日</button>
+                </div>
+            </div>
+            <label class="overview-month-label" hidden>統計月份 <select id="overview-month"></select></label>
+            <div id="overview-chart" class="overview-chart" aria-label="按交件日統計案量"></div>
+        </section>
+
+        <section class="overview-card overview-deadlines" aria-labelledby="overview-deadlines-title">
+            <div class="overview-card-heading">
+                <h3 id="overview-deadlines-title">交件清單</h3>
+                <div class="overview-segment" role="group" aria-label="交件狀態">
+                    <button type="button" data-overview-list="upcoming" aria-pressed="true">近期</button>
+                    <button type="button" data-overview-list="overdue" aria-pressed="false">逾期</button>
+                    <button type="button" data-overview-list="urgent" aria-pressed="false">急件</button>
+                </div>
+            </div>
+            <p class="overview-archive-status" id="overview-archive-status" role="status" hidden></p>
+            <button type="button" class="overview-more" id="overview-retry" hidden>重試讀取</button>
+            <ul class="overview-projects" id="overview-projects"></ul>
+            <button type="button" class="overview-more" id="overview-more" hidden></button>
+        </section>
+    </div>
+</section>

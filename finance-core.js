@@ -351,12 +351,13 @@ function applyTheme(y) { const themes=['','theme-green','theme-blue','theme-red'
 async function addNewYear() { let y=await uiPrompt("請輸入要新增的年份:", ""); if(y){ if(!yArr.includes(y)){yArr.push(y);yArr.sort();localStorage.setItem('vB_List',JSON.stringify(yArr));} changeYear(y); renderYearList(); } }
 function renderYearList() { const l=document.getElementById('yList'); l.innerHTML=''; yArr.forEach(y=>l.innerHTML+=`<div class="year-item" onclick="changeYear('${y}')">${y}</div>`); }
 
-const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts'];
+const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'workbench-1';
+const studioAssetVersion = 'overview-1';
+const studioHomeRoute = studioRoutes.indexOf('overview');
 let studioStarted = false;
-let studioSelected = 0;
+let studioSelected = studioHomeRoute;
 let studioNavigation = 0;
 
 function studioAsset(url, stylesheet = false) {
@@ -457,12 +458,18 @@ function renderStatementPage() {
 let studioBillingPending = false;
 const studioRenderers = [
     renderCasesPage, renderSettlementPage, updateMonthlyReport, renderBillingPage,
-    renderInvoicesPage, renderDashboard, renderStatementPage, renderQuotationPage, renderContractPage
+    renderInvoicesPage, renderDashboard, renderStatementPage, renderQuotationPage, renderContractPage,
+    async () => {
+        await studioAsset(`finance-overview.js?v=${studioAssetVersion}`);
+        const panel = document.querySelector('[data-studio-panel="overview"]');
+        if (panel && !panel.hidden) window.renderStudioOverview();
+    }
 ];
 
 function studioRouteFromUrl() {
     const route = new URL(location.href).searchParams.get('view');
-    return route ? Math.max(0, studioRoutes.indexOf(route)) : 0;
+    const index = studioRoutes.indexOf(route);
+    return route && index !== -1 ? index : studioHomeRoute;
 }
 
 function startStudioWorkspace() {
@@ -498,7 +505,7 @@ async function switchSlide(idx, el, updateUrl = true) {
 
     if (updateUrl && idx !== studioRouteFromUrl()) {
         const url = new URL(location.href);
-        if (idx === 0) url.searchParams.delete('view');
+        if (idx === studioHomeRoute) url.searchParams.delete('view');
         else url.searchParams.set('view', route);
         history.pushState(null, '', url);
     }

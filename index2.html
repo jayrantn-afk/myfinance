@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>杰冉影像工作室｜營收管理改版預覽</title>
+    <title>杰冉影像工作室｜營收管理</title>
     <link rel="icon" href="favicon.png?v=2" type="image/png">
 
     <style>
@@ -1023,7 +1023,7 @@
             .qt-btn, #qt-toast { transition: none; }
         }
     </style>
-    <link rel="stylesheet" href="studio-ui.css?v=workbench-1">
+    <link rel="stylesheet" href="studio-ui.css?v=overview-1">
 </head>
 <body data-studio="main" onclick="document.getElementById('yMenu').style.display='none'">
 
@@ -1254,7 +1254,8 @@
         </div>
         <nav class="app-nav" aria-label="工作區">
             <span class="studio-nav-indicator" aria-hidden="true"></span>
-            <button type="button" class="app-nav-item active" data-studio-route="0" onclick="switchSlide(0, this)" title="案件明細"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 9v12"/></svg></span><span class="nav-label">案件明細</span></button>
+            <button type="button" class="app-nav-item active" data-studio-route="9" onclick="switchSlide(9, this)" title="首頁"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5 9v11h14V9M9 20v-7h6v7"/></svg></span><span class="nav-label">首頁</span></button>
+            <button type="button" class="app-nav-item" data-studio-route="0" onclick="switchSlide(0, this)" title="案件明細"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 9v12"/></svg></span><span class="nav-label">案件明細</span></button>
 
             <button type="button" class="app-nav-item" data-studio-route="2" onclick="switchSlide(2, this)" title="月度總覽"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="nav-label">月度總覽</span></button>
             <button type="button" class="app-nav-item" data-studio-route="3" onclick="switchSlide(3, this)" title="請款系統"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v18l-4-2-4 2-4-2-4 2zM8 9h8m-8 4h8"/></svg></span><span class="nav-label">請款系統</span></button>
@@ -1269,13 +1270,12 @@
             <button type="button" class="app-sidebar-btn" style="color:var(--primary)" onclick="cloudSync('LOAD')" title="從雲端載入"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></span><span class="nav-label">從雲端載入</span></button>
             <button type="button" class="app-sidebar-btn backup" onclick="openBackupModal()" title="版本備份"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 7m-3-7V6m0 6h6m3-5v5l3 2"/></svg></span><span class="nav-label">版本備份</span></button>
             <button type="button" class="app-sidebar-btn" onclick="openLocalBackupModal()" title="電腦備份（下載／還原）"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18m-5 3h1"/></svg></span><span class="nav-label">電腦備份</span></button>
-            <button type="button" class="app-sidebar-btn" style="color:#6C5CE7" onclick="reconcilePMWithRevenue()" title="以營收表為準，完整同步管理表(建立/更新/刪除多餘)"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></svg></span><span class="nav-label">完整同步管理表</span></button>
         </div>
     </aside>
 
     <nav class="studio-mobile" aria-label="主要功能">
         <span class="studio-nav-indicator" aria-hidden="true"></span>
-        <button type="button" data-studio-page="5"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>數據</span></button>
+        <button type="button" data-studio-page="9"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5 9v11h14V9M9 20v-7h6v7"/></svg><span>首頁</span></button>
         <button type="button" data-studio-page="0"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 9v12"/></svg><span>案件</span></button>
         <button type="button" class="studio-add" data-studio-add aria-label="新增案件"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <button type="button" data-studio-page="3"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v18l-4-2-4 2-4-2-4 2zM8 9h8m-8 4h8"/></svg><span>請款</span></button>
@@ -1283,10 +1283,10 @@
     </nav>
     <div class="app-main">
     <header class="studio-heading">
-        <h1 id="studio-page-title">案件明細</h1>
+        <h1 id="studio-page-title">首頁</h1>
 <div class="header-section">
     <div class="search-area">
-        <div class="search-group" id="tableFilterGroup">
+        <div class="search-group" id="tableFilterGroup" style="display:none;">
             <div class="vip-dropdown-container">
                 <button type="button" class="vip-trigger" id="vipTrigger" onclick="toggleVipMenu(event)" aria-expanded="false">常用客戶 <span aria-hidden="true" style="font-size: 10px;">▼</span></button>
                 <div class="vip-menu">
@@ -1324,11 +1324,11 @@
 
     </div>
 </div>
-<script src="finance-core.js?v=workbench-1"></script>
+<script src="finance-core.js?v=overview-1"></script>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getFirestore, doc, setDoc, getDoc, collection, addDoc, query, orderBy, limit, getDocs, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, getDoc, collection, addDoc, query, orderBy, limit, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
     const firebaseConfig = {
@@ -1343,13 +1343,17 @@
     let app, db, auth;
     const OWNER_EMAIL = 'jayran.tn@gmail.com';
 
+    function isStudioOwner(user) {
+        return Boolean(user && !user.isAnonymous && user.email?.toLowerCase() === OWNER_EMAIL);
+    }
+
     try {
         app = initializeApp(firebaseConfig);
         db = getFirestore(app);
         auth = getAuth(app);
 
         onAuthStateChanged(auth, (user) => {
-            const isOwner = user && !user.isAnonymous && user.email?.toLowerCase() === OWNER_EMAIL;
+            const isOwner = isStudioOwner(user);
             const login = document.getElementById('login-screen');
             const appShell = document.querySelector('.app-shell');
             const dot = document.getElementById('authStatusDot');
@@ -1364,7 +1368,10 @@
                 statusText.style.color = isOwner ? '#16835C' : '#CF3F49';
             }
             if (logoutBtn) logoutBtn.style.display = isOwner ? 'inline-block' : 'none';
-            if (isOwner) startStudioWorkspace();
+            if (isOwner) {
+                loadLegacyCodeRegistry();
+                startStudioWorkspace();
+            }
             if (user && !isOwner) {
                 const error = document.getElementById('login-error');
                 error.textContent = '請使用工作室管理員帳號登入。';
@@ -1381,298 +1388,28 @@
         messagingSenderId: "1027379707228",
         appId: "1:1027379707228:web:9142240fd6ad34d47ed599"
     };
-    let pmDb = null;
-    try {
-        const pmApp = initializeApp(pmFirebaseConfig, 'pmApp');
-        pmDb = getFirestore(pmApp);
-        getDoc(doc(pmDb, 'codeRegistry', 'map')).then(snap => {
-            if (snap.exists()) window.pmCodeMap = snap.data() || {};
-        }).catch(e => console.error('讀取代號對照表失敗:', e));
-    } catch (e) { console.error('連接杰冉管理表失敗:', e); }
-
-    function mapPmCategory(typeStr) {
-        if (!typeStr) return 'video';
-        return typeStr.includes('圖') ? 'image' : 'video';
+    let projectArchiveDb;
+    function getProjectArchiveDb() {
+        if (!projectArchiveDb) projectArchiveDb = getFirestore(initializeApp(pmFirebaseConfig, 'pmApp'));
+        return projectArchiveDb;
     }
 
-    function isDoneStatus(s) {
-        if (!s) return false;
-        const t = String(s).trim();
-        return t === '已完成' || t === '已結案' || t.indexOf('完成') !== -1 || t.indexOf('結案') !== -1;
-    }
-
-    function toFullDateString(dateStr, year) {
-        if (!dateStr) return '';
-        const separator = dateStr.includes('/') ? '/' : (dateStr.includes('-') ? '-' : null);
-        if (!separator) return '';
-        const parts = dateStr.split(separator);
-        const m = parseInt(parts[0], 10), d = parseInt(parts[1], 10);
-        if (isNaN(m) || isNaN(d)) return '';
-        return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    }
-
-    function isUntouchedAutoStub(data) {
-        if (!data) return true;
-        return !(parseFloat(data.hours) > 0);
-    }
-
-    function saveLinkedDocId(year, row, docId) {
+    async function loadLegacyCodeRegistry() {
         try {
-            const raw = localStorage.getItem(`d_${year}_${row}`);
-            let d = raw ? JSON.parse(raw) : {};
-            d[23] = docId;
-            localStorage.setItem(`d_${year}_${row}`, JSON.stringify(d));
-            if (year === curY && window.dCache) window.dCache[row] = d;
-        } catch (e) { console.error('儲存管理表連結失敗:', e); }
+            const snapshot = await getDoc(doc(getProjectArchiveDb(), 'codeRegistry', 'map'));
+            if (snapshot.exists()) window.pmCodeMap = snapshot.data() || {};
+        } catch (error) {
+            console.warn('舊客戶代號對照表讀取失敗', error);
+        }
     }
 
-    window.reconcilePMWithRevenue = async function() {
-        if (!pmDb) { await uiAlert("管理表還沒連上，請稍後再試一次。"); return; }
-        if (!(await uiConfirm(
-            "即將整理管理表，讓它跟營收表一致：\n\n" +
-            "・營收表有的案子，管理表沒有 → 幫你建立\n" +
-            "・兩邊都有的案子 → 客戶、案名、類型、日期會更新成營收表的內容\n" +
-            "・管理表有、但營收表已經沒有的案子 → 直接刪除\n" +
-            "・唯一的例外：如果那個案子已經有花工時紀錄，不會被刪除，避免真的做過的東西不見\n\n" +
-            "確定要執行嗎？",
-            "同步管理表"
-        ))) return;
-
-        const yList = JSON.parse(localStorage.getItem('vB_List')) || [localStorage.getItem('vB_Y') || '2026'];
-
-        let entries = [];
-        let skipped = [];
-        for (const year of yList) {
-            const rc = parseInt(localStorage.getItem(`rowCount_${year}`)) || 65;
-            for (let r = 0; r < rc; r++) {
-                const raw = localStorage.getItem(`d_${year}_${r}`);
-                if (!raw) continue;
-                let d = {};
-                try { d = JSON.parse(raw); } catch(e) { continue; }
-
-                const client = (d[2] || '').trim();
-                const name = (d[3] || '').trim();
-                const idRaw = (d[1] || '').trim();
-                if (!client || !name || !idRaw) {
-                    if (client || name || idRaw) {
-                        skipped.push({ year, row: r, client, name, idRaw });
-                    }
-                    continue;
-                }
-
-                const category = mapPmCategory(d[4]);
-                const prefixMatch = idRaw.match(/^[A-Za-z]+/);
-                const prefix = prefixMatch ? prefixMatch[0] : 'Z';
-                const zone = `${prefix}_${client}`;
-                const computedDocId = `${category}_${zone.replace(/\s+/g, '')}_${idRaw}`;
-                const linkedDocId = (d[23] || '').trim();
-                const docId = linkedDocId || computedDocId;
-                entries.push({ year, row: r, client, name, idRaw, category, zone, docId, d, needsLinkSave: !linkedDocId });
-            }
-        }
-
-        let byDocId = {};
-        entries.forEach(e => { (byDocId[e.docId] = byDocId[e.docId] || []).push(e); });
-        let duplicateGroups = Object.values(byDocId).filter(g => g.length > 1);
-        const expectedDocIds = new Set(Object.keys(byDocId));
-
-        let existingMap = new Map();
-        try {
-            const allDocs = await getDocs(collection(pmDb, 'projects'));
-            allDocs.forEach(docSnap => existingMap.set(docSnap.id, docSnap.data() || {}));
-        } catch (e) {
-            console.error(e);
-            await uiAlert("讀取管理表資料失敗，請稍後再試。");
-            return;
-        }
-
-        let idExistsElsewhere = new Map();
-        existingMap.forEach((data, docId) => {
-            if (!data.id) return;
-            if (!idExistsElsewhere.has(data.id)) idExistsElsewhere.set(data.id, new Set());
-            idExistsElsewhere.get(data.id).add(docId);
+    window.readStudioProjectArchive = async function() {
+        if (!isStudioOwner(auth?.currentUser)) throw new Error('請先登入');
+        const snapshot = await getDocs(collection(getProjectArchiveDb(), 'projects'));
+        return snapshot.docs.map(entry => {
+            const { id, client, name, start, end, status, tag } = entry.data() || {};
+            return { docId: entry.id, id, client, name, start, end, status, tag };
         });
-
-        let finalStatusByDocId = new Map();
-        let rawStatusSamples = [];
-        let skippedDuplicateCreate = 0;
-        let writeOps = entries.map(e => {
-            const existing = existingMap.get(e.docId);
-
-            if (!existing) {
-                const others = idExistsElsewhere.get(e.idRaw);
-                if (others && others.size > 0 && !others.has(e.docId)) {
-                    skippedDuplicateCreate++;
-                    return null;
-                }
-            }
-
-            const doneFlag = (e.d[24] || '製') === '完';
-            const payload = {
-                category: e.category, zone: e.zone, id: e.idRaw, client: e.client, name: e.name,
-                type: e.d[4] || '', start: toFullDateString(e.d[5], e.year), end: toFullDateString(e.d[5], e.year),
-                note: `[營收表自動建立] 未稅額 $${e.d[9] || 0}`
-            };
-            if (!existing) {
-                payload.producer = '尚未暫定';
-                payload.status = doneFlag ? '已完成' : '尚未進行';
-                payload.tag = '';
-                payload.hours = 0;
-                payload.link = '';
-            } else {
-                if (doneFlag && !isDoneStatus(existing.status)) payload.status = '已完成';
-                else if (!doneFlag && isDoneStatus(existing.status)) payload.status = '尚未進行';
-                const knownNotDone = existing.status === '尚未進行' || existing.status === '製作中' || (existing.status && existing.status.indexOf('審') !== -1);
-                if (!doneFlag && !knownNotDone && rawStatusSamples.length < 8) {
-                    rawStatusSamples.push({ idRaw: e.idRaw, client: e.client, docId: e.docId, rawStatus: JSON.stringify(existing.status), producer: JSON.stringify(existing.producer), hours: JSON.stringify(existing.hours) });
-                }
-            }
-            finalStatusByDocId.set(e.docId, payload.status || (existing ? existing.status : null));
-            return { docId: e.docId, payload };
-        }).filter(op => op !== null);
-
-        let createdOrUpdated = 0, writeFailCount = 0;
-        for (let i = 0; i < writeOps.length; i += 450) {
-            const chunk = writeOps.slice(i, i + 450);
-            const batch = writeBatch(pmDb);
-            chunk.forEach(op => batch.set(doc(pmDb, 'projects', op.docId), op.payload, { merge: true }));
-            try {
-                await batch.commit();
-                createdOrUpdated += chunk.length;
-            } catch (err) {
-                console.error('批次寫入失敗:', err);
-                writeFailCount += chunk.length;
-            }
-        }
-        entries.filter(e => e.needsLinkSave).forEach(e => saveLinkedDocId(e.year, e.row, e.docId));
-
-        let idClientMap = new Map();
-        let idOnlyMap = new Map();
-        existingMap.forEach((data, docId) => {
-            if (!data.id) return;
-            if (!idOnlyMap.has(data.id)) idOnlyMap.set(data.id, []);
-            idOnlyMap.get(data.id).push(docId);
-            if (!data.client) return;
-            const key = `${data.id}__${data.client}`;
-            if (!idClientMap.has(key)) idClientMap.set(key, []);
-            idClientMap.get(key).push(docId);
-        });
-
-        let duplicatePmDocs = [];
-        idOnlyMap.forEach((docIds, idVal) => {
-            if (docIds.length > 1) {
-                duplicatePmDocs.push({
-                    idVal,
-                    docs: docIds.map(docId => {
-                        const data = existingMap.get(docId) || {};
-                        return `docId=${docId} client=${JSON.stringify(data.client)} status=${JSON.stringify(data.status)} hours=${JSON.stringify(data.hours)}`;
-                    })
-                });
-            }
-        });
-
-        let strayFixed = 0;
-        let strayBatch = writeBatch(pmDb);
-        let strayOp = 0;
-        const commitStray = async () => {
-            if (strayOp > 0) {
-                try { await strayBatch.commit(); } catch (e) { console.error('保險機制批次寫入失敗:', e); }
-                strayBatch = writeBatch(pmDb);
-                strayOp = 0;
-            }
-        };
-        let strayFixedDocIds = new Set();
-        for (const e of entries) {
-            const key = `${e.idRaw}__${e.client}`;
-            let matches = idClientMap.get(key) || [];
-            if (matches.length === 0) matches = idOnlyMap.get(e.idRaw) || [];
-            for (const docId of matches) {
-                if (docId === e.docId) continue;
-                const data = existingMap.get(docId);
-                const doneFlag = (e.d[24] || '製') === '完';
-                saveLinkedDocId(e.year, e.row, docId);
-                strayFixedDocIds.add(docId);
-
-                const strayPayload = {
-                    category: e.category, zone: e.zone, id: e.idRaw, client: e.client, name: e.name,
-                    type: e.d[4] || '', start: toFullDateString(e.d[5], e.year), end: toFullDateString(e.d[5], e.year),
-                    note: `[營收表自動建立] 未稅額 $${e.d[9] || 0}`
-                };
-                let newStatus = null;
-                if (doneFlag && !isDoneStatus(data.status)) newStatus = '已完成';
-                else if (!doneFlag && isDoneStatus(data.status)) newStatus = '尚未進行';
-                if (newStatus) strayPayload.status = newStatus;
-
-                strayBatch.set(doc(pmDb, 'projects', docId), strayPayload, { merge: true });
-                strayOp++;
-                strayFixed++;
-                finalStatusByDocId.set(docId, newStatus || data.status);
-                if (strayOp >= 450) await commitStray();
-            }
-        }
-        await commitStray();
-
-        let pulledDoneCount = 0;
-        entries.forEach(e => {
-            const finalStatus = finalStatusByDocId.get(e.docId);
-            if (isDoneStatus(finalStatus) && (e.d[24] || '製') !== '完') {
-                let raw = localStorage.getItem(`d_${e.year}_${e.row}`);
-                let d = {};
-                try { d = raw ? JSON.parse(raw) : {}; } catch(err) {}
-                d[24] = '完';
-                localStorage.setItem(`d_${e.year}_${e.row}`, JSON.stringify(d));
-                if (e.year === curY && window.dCache) window.dCache[e.row] = d;
-                pulledDoneCount++;
-            }
-        });
-        if (pulledDoneCount > 0) { clearRowCache(); initTable(); }
-
-        let candidates = [];
-        existingMap.forEach((data, docId) => {
-            if (expectedDocIds.has(docId)) return;
-            if (strayFixedDocIds.has(docId)) return;
-            if (isUntouchedAutoStub(data)) {
-                candidates.push({ docId, client: data.client || '', name: data.name || '', pid: data.id || '' });
-            }
-        });
-
-        let deletedCount = 0, deleteFailCount = 0;
-        if (candidates.length > 0) {
-            for (let i = 0; i < candidates.length; i += 450) {
-                const chunk = candidates.slice(i, i + 450);
-                const delBatch = writeBatch(pmDb);
-                chunk.forEach(c => delBatch.delete(doc(pmDb, 'projects', c.docId)));
-                try {
-                    await delBatch.commit();
-                    deletedCount += chunk.length;
-                } catch (e) {
-                    console.error('批次刪除失敗:', e);
-                    deleteFailCount += chunk.length;
-                }
-            }
-        }
-
-        let resultMsg = `✅ 已經整理完成\n\n新建立或更新了 ${createdOrUpdated} 筆\n順手校正了 ${strayFixed} 筆位置不對的資料\n擋下 ${skippedDuplicateCreate} 筆原本會變成重複的建立\n從管理表同步回「已完成」狀態 ${pulledDoneCount} 筆\n刪除了管理表裡多出來的 ${deletedCount} 筆\n有 ${skipped.length} 筆營收表資料沒填齊，先跳過沒處理`;
-        if (rawStatusSamples.length > 0) {
-            resultMsg += `\n\n有 ${rawStatusSamples.length} 筆案子的狀態看起來怪怪的，建議自己去管理表確認一下：\n`;
-            resultMsg += rawStatusSamples.map(s => `・${s.client}－${s.idRaw}`).join('\n');
-        }
-        if (duplicatePmDocs.length > 0) {
-            resultMsg += `\n\n有 ${duplicatePmDocs.length} 個編號同時對到「兩筆不同的案子」，可能是編號打錯重複了，建議去管理表確認：\n`;
-            resultMsg += duplicatePmDocs.slice(0, 5).map(d => `・編號 ${d.idVal}`).join('\n');
-            if (duplicatePmDocs.length > 5) resultMsg += `\n...還有其他 ${duplicatePmDocs.length - 5} 個`;
-        }
-        if (writeFailCount || deleteFailCount) resultMsg += `\n\n有 ${writeFailCount + deleteFailCount} 筆處理失敗，可能是網路不穩，建議稍後再跑一次同步。`;
-        if (skipped.length > 0) {
-            resultMsg += `\n\n沒填齊、被跳過的案子：\n` + skipped.slice(0, 10).map(s => `・${s.client || '客戶未填'}－${s.name || '案名未填'}`).join('\n');
-            if (skipped.length > 10) resultMsg += `\n...還有其他 ${skipped.length - 10} 筆`;
-        }
-        if (duplicateGroups.length > 0) {
-            resultMsg += `\n\n營收表裡有 ${duplicateGroups.length} 個編號被打了兩次以上，管理表只會保留最後一筆，建議確認一下：\n`;
-            resultMsg += duplicateGroups.slice(0, 8).map(g => `・${g[0].client}的編號 ${g[0].idRaw}`).join('\n');
-            if (duplicateGroups.length > 8) resultMsg += `\n...還有其他 ${duplicateGroups.length - 8} 個`;
-        }
-        await uiAlert(resultMsg);
     };
 
     window.doLogout = async function() {
@@ -1881,54 +1618,7 @@
         }
     }
 
-    window.autoPullDoneFlags = async function() {
-        if (!pmDb) return;
-        try {
-            const yList = JSON.parse(localStorage.getItem('vB_List')) || [localStorage.getItem('vB_Y') || '2026'];
-            let linkedEntries = [];
-            for (const year of yList) {
-                const rc = parseInt(localStorage.getItem(`rowCount_${year}`)) || 65;
-                for (let r = 0; r < rc; r++) {
-                    const raw = localStorage.getItem(`d_${year}_${r}`);
-                    if (!raw) continue;
-                    let d;
-                    try { d = JSON.parse(raw); } catch (e) { continue; }
-                    const linkedDocId = (d[23] || '').trim();
-                    if (linkedDocId && (d[24] || '製') !== '完') {
-                        linkedEntries.push({ year, row: r, docId: linkedDocId });
-                    }
-                }
-            }
-            if (linkedEntries.length === 0) return;
-
-            const allDocs = await getDocs(collection(pmDb, 'projects'));
-            let statusMap = new Map();
-            allDocs.forEach(docSnap => statusMap.set(docSnap.id, (docSnap.data() || {}).status));
-
-            let changed = false;
-            linkedEntries.forEach(e => {
-                const st = statusMap.get(e.docId);
-                const done = st === '已完成' || st === '已結案' || (st && (String(st).indexOf('完成') !== -1 || String(st).indexOf('結案') !== -1));
-                if (done) {
-                    let raw = localStorage.getItem(`d_${e.year}_${e.row}`);
-                    let d = {};
-                    try { d = raw ? JSON.parse(raw) : {}; } catch (err) {}
-                    d[24] = '完';
-                    localStorage.setItem(`d_${e.year}_${e.row}`, JSON.stringify(d));
-                    if (e.year === curY) {
-                        if (window.dCache) window.dCache[e.row] = d;
-                        reflectCompletedCase(e.row);
-                    }
-                    changed = true;
-                }
-            });
-            if (changed) clearRowCache();
-        } catch (e) {
-            console.error('自動拉取管理表狀態失敗:', e);
-        }
-    };
-    setTimeout(() => { window.autoPullDoneFlags(); }, 1500);
 </script>
-    <script src="studio-ui.js?v=workbench-1"></script>
+    <script src="studio-ui.js?v=overview-1"></script>
 </body>
 </html>
