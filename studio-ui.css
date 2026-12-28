@@ -319,3 +319,17 @@ body[data-studio="main"] {
     font: inherit;
     cursor: pointer;
 }
+
+.cases-load-progress {
+    flex: none;
+    padding: 5px 16px 7px;
+    color: var(--studio-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.cases-load-progress[hidden] { display: none; }
+
+[data-case-loading] :is(.drag-handle, .btn-row-copy, .btn-row-del, .fill-handle) {
+    pointer-events: none;
+    opacity: .5;
+}

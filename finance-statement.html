@@ -1,12 +1,11 @@
 <div class="page-content" data-studio-panel="statement">
             <div class="white-card" style="padding: 30px; overflow-y: auto; display: block;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 12px;">
-                    <h2 style="margin: 0; font-weight: 900; color: var(--text-main);">📝 夥伴結算單</h2>
+                    <h2 style="margin: 0; font-weight: 900; color: var(--text-main);">📝 分潤結算單</h2>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <div class="role-btn-group" style="display: flex; border-left: none; padding-left: 0; margin-left: 0;">
-                            <button class="role-btn statement-role-btn" onclick="setStatementRole('公司', this)">公司</button>
+                            <button class="role-btn statement-role-btn active" onclick="setStatementRole('公司', this)">公司</button>
                             <button class="role-btn statement-role-btn" onclick="setStatementRole('老闆', this)">老闆</button>
-                            <button class="role-btn statement-role-btn active" onclick="setStatementRole('夥伴', this)">夥伴</button>
                         </div>
                         <button class="settle-pill-btn primary" onclick="downloadStatementPDF()">📥 匯出結算單 PDF</button>
                     </div>
@@ -37,7 +36,7 @@
                 </div>
 
                 <div id="statement-export-content" style="display: none; background: white; padding: 40px; color: #1D1D1F; font-family: 'Inter', sans-serif;">
-                    <h2 id="statement-export-title" style="text-align: center; font-weight: 900; font-size: 26px; margin-bottom: 24px;">夥伴結算單</h2>
+                    <h2 id="statement-export-title" style="text-align: center; font-weight: 900; font-size: 26px; margin-bottom: 24px;">分潤結算單</h2>
 
                     <div id="statement-export-settle-section">
                         <h3 style="font-size: 16px; font-weight: 900; margin: 0 0 10px 0; border-left: 4px solid #007AFF; padding-left: 10px;">分潤項目</h3>

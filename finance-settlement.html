@@ -5,7 +5,6 @@
                     <div class="st-seg" id="st-role-seg" role="tablist" aria-label="看誰的分潤">
                         <button data-role="公司" onclick="setRole('公司', this)">公司</button>
                         <button data-role="老闆" onclick="setRole('老闆', this)">老闆</button>
-                        <button data-role="夥伴" onclick="setRole('夥伴', this)">夥伴</button>
                     </div>
                 </div>
 
@@ -54,7 +53,6 @@
                 <div class="st-actionbar">
                     <div class="st-action-left" id="st-action-left"></div>
                     <div class="st-action-right" id="st-action-right">
-                        <button class="st-btn" id="st-btn-paid" onclick="stMarkPartnerPaid()">標記已分潤</button>
                         <button class="st-btn" id="exportSettlePdfBtn" onclick="downloadSettlePDF()">匯出對帳單 PDF</button>
                         <button class="st-btn st-btn-primary" onclick="stGoStatement()">做成結算單 →</button>
                     </div>
@@ -69,7 +67,7 @@
                                 <th style="padding: 12px; border-bottom: 2px solid #007AFF;">編號</th>
                                 <th style="padding: 12px; border-bottom: 2px solid #007AFF;">客戶</th>
                                 <th style="padding: 12px; border-bottom: 2px solid #007AFF; text-align: center;">案名</th>
-                                <th id="pdf-th-p" style="padding: 12px; border-bottom: 2px solid #007AFF; color: #007AFF;">夥伴 %</th>
+                                <th id="pdf-th-p" style="padding: 12px; border-bottom: 2px solid #007AFF; color: #007AFF;">分潤 %</th>
                                 <th id="pdf-th-a" style="padding: 12px; border-bottom: 2px solid #007AFF; color: #007AFF;">金額 $</th>
                             </tr>
                         </thead>

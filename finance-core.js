@@ -349,7 +349,7 @@ function renderYearList() { const l=document.getElementById('yList'); l.innerHTM
 const studioRoutes = ['cases', 'settlement', 'monthly', 'billing', 'invoices', 'analytics', 'statement', 'quotation', 'contracts'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'split-1';
+const studioAssetVersion = 'fast-1';
 let studioStarted = false;
 let studioSelected = 0;
 let studioNavigation = 0;
@@ -420,10 +420,11 @@ async function prepareStudioPdf() {
     }
 }
 
-function renderCasesPage() {
+async function renderCasesPage() {
     const body = document.getElementById('tb');
-    if (!body.firstElementChild || 'needsRefresh' in body.dataset) initTable();
-    else filterTable(0);
+    if (initialCaseBuild || !body.firstElementChild || 'needsRefresh' in body.dataset) {
+        await buildFirstCaseTable(body);
+    } else filterTable(0);
 }
 
 function renderInvoicesPage() {
@@ -515,7 +516,8 @@ async function switchSlide(idx, el, updateUrl = true) {
         // Paint the selected navigation item before a view builds its data rows.
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (navigation !== studioNavigation) return false;
-        studioRenderers[idx]();
+        await studioRenderers[idx]();
+        if (navigation !== studioNavigation) return false;
         host.removeAttribute('aria-busy');
         return true;
     } catch (error) {
@@ -839,16 +841,15 @@ async function simpleBatchResolve() {
 window.stState = { month: 'all', status: 'all', clients: new Set(), keyword: '', onlyAmount: true, groupBy: 'month' };
 window._stOpen = null;
 const ST_STATUS = {
-    ready:   { label: '可以發了', hint: '客戶已付清、還沒分潤', color: '#1F8A3B' },
-    waiting: { label: '等客戶付款', hint: '客戶還沒付清', color: '#C96500' },
-    done:    { label: '已分潤', hint: '已按過標記已分潤', color: '#8E24C9' }
+    ready:   { label: '已收款', hint: '客戶已付清', color: '#1F8A3B' },
+    waiting: { label: '等客戶付款', hint: '客戶還沒付清', color: '#C96500' }
 };
 const ST_NO_CLIENT = '（未填客戶）';
 let stSearchTimer = null;
 
 function stNum(v) { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(n) ? 0 : n; }
 function stIdx(role) {
-    return { p: role === '公司' ? 14 : (role === '老闆' ? 15 : 16), a: role === '公司' ? 17 : (role === '老闆' ? 18 : 19) };
+    return role === '老闆' ? { p: 15, a: 18 } : { p: 14, a: 17 };
 }
 function stMonthLabel(ym) {
     const m = String(ym || '').match(/^(\d{4})-(\d{1,2})/);
@@ -868,12 +869,11 @@ function stCollectRows() {
         const unpaid = Math.max(0, stNum(d[13]));
         const isFree = String(d[9] == null ? '' : d[9]).trim() === '0' && addonSum(d) === 0;
         const clientPaid = (net > 0 && unpaid <= 0) || isFree;
-        const partnerPaid = d[21] === true || d[21] === 'true';
         const client = (d[2] || '').trim();
         rows.push({
             idx: i, d, month, ym: d[0] || '', id: String(d[1] || ''), client, ckey: client || ST_NO_CLIENT, name: String(d[3] || ''),
             pct: d[p] || 0, amount: stNum(d[a]), unpaid,
-            status: partnerPaid ? 'done' : (clientPaid ? 'ready' : 'waiting')
+            status: clientPaid ? 'ready' : 'waiting'
         });
     }
     return rows;
@@ -982,7 +982,7 @@ function stRender() {
         g.rows.forEach(r => {
             const s = ST_STATUS[r.status];
             const third = st.groupBy === 'client' ? stMonthLabel(r.ym).replace(/^\d{4} 年 /, '') : qtEsc(r.client);
-            html += `<tr class="st-item ${checked.has(r.idx) ? 'is-checked' : ''} ${r.status === 'done' ? 'is-done' : ''}" onclick="stRowClick(event, ${r.idx})">
+            html += `<tr class="st-item ${checked.has(r.idx) ? 'is-checked' : ''}" onclick="stRowClick(event, ${r.idx})">
                 <td><input type="checkbox" class="settle-cb" data-idx="${r.idx}" ${checked.has(r.idx) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="handleSettleCheckbox(this, ${r.idx})"></td>
                 <td class="st-id">${qtEsc(r.id)}</td>
                 <td class="st-name">${qtEsc(r.name)}</td>
@@ -1114,11 +1114,10 @@ function stResetFilters() {
 function stUpdateActionBar() {
     const { a } = stIdx(window.curRole);
     const checked = window.settleCheckedIdxs;
-    let total = 0, allPaid = checked.size > 0;
+    let total = 0;
     checked.forEach(i => {
         const d = getRowData(i);
         total += stNum(d[a]);
-        if (!(d[21] === true || d[21] === 'true')) allPaid = false;
     });
     const visible = new Set(window._stVisible || []);
     const hidden = [...checked].filter(i => !visible.has(i)).length;
@@ -1134,7 +1133,6 @@ function stUpdateActionBar() {
             <button class="st-sel-clear" onclick="clearSettleSelection()">取消勾選</button>`;
         right.style.visibility = 'visible';
     }
-    document.getElementById('st-btn-paid').textContent = allPaid ? '改回還沒分潤' : '標記已分潤';
 }
 
 function stRowClick(e, idx) {
@@ -1165,24 +1163,9 @@ function clearSettleSelection() {
 }
 
 function setRole(r) {
+    if (r !== '公司' && r !== '老闆') return;
     window.curRole = r;
     stRender();
-}
-
-async function stMarkPartnerPaid() {
-    const idxs = [...window.settleCheckedIdxs];
-    if (idxs.length === 0) return;
-    const allPaid = idxs.every(i => { const d = getRowData(i); return d[21] === true || d[21] === 'true'; });
-    const target = !allPaid;
-    const msg = target
-        ? `把勾選的 ${idxs.length} 件標記為「已分潤」嗎？\n\n案件明細表上的紫色圓點會一起亮起來。`
-        : `把勾選的 ${idxs.length} 件改回「還沒分潤」嗎？`;
-    if (!(await uiConfirm(msg, target ? '標記已分潤' : '改回還沒分潤'))) return;
-    idxs.forEach(i => { const d = { ...getRowData(i) }; d[21] = target; setRowData(i, d); });
-    initTable();
-    filterTable();
-    stRender();
-    qtToast(target ? `已標記 ${idxs.length} 件為已分潤` : `已改回 ${idxs.length} 件為還沒分潤`);
 }
 
 function stGoStatement() {
@@ -1271,10 +1254,10 @@ async function downloadSettlePDF() {
 Object.assign(window, {
     runSettleSearch, updateSettleSelectionUI, checkMonthClients, stRender, stOpenDD, stCloseDD, stRenderPop, stPick,
     stOnSearch, stResetFilters, stRowClick, handleSettleCheckbox, stToggleGroup, toggleAllSettle, clearSettleSelection,
-    setRole, stMarkPartnerPaid, stGoStatement, showSettleSelected, downloadSettlePDF
+    setRole, stGoStatement, showSettleSelected, downloadSettlePDF
 });
 
-window.statementRole = '夥伴';
+window.statementRole = '公司';
 let pendingExtraItemImage = null;
 
 function compressImage(file, maxWidth, quality, callback) {
@@ -1338,6 +1321,7 @@ function saveExtraItems() {
 }
 
 function setStatementRole(role, el) {
+    if (role !== '公司' && role !== '老闆') return;
     window.statementRole = role;
     document.querySelectorAll('.statement-role-btn').forEach(b => b.classList.remove('active'));
     if (el) el.classList.add('active');
@@ -1374,7 +1358,7 @@ function renderStatement() {
     if (!summaryEl || !listEl || !totalEl) return;
 
     let role = window.statementRole || '公司';
-    let aIdx = (role==='公司'?17:(role==='老闆'?18:19));
+    let aIdx = stIdx(role).a;
     let settleTotal = 0;
 
     if (window.settleCheckedIdxs.size === 0) {
@@ -1426,7 +1410,7 @@ async function downloadStatementPDF(btn = window.event?.currentTarget) {
         return;
     }
     let role = window.statementRole || '公司';
-    let aIdx = (role==='公司'?17:(role==='老闆'?18:19));
+    let aIdx = stIdx(role).a;
     let total = 0;
 
     let settleSection = document.getElementById('statement-export-settle-section');
@@ -1469,7 +1453,7 @@ async function downloadStatementPDF(btn = window.event?.currentTarget) {
     }
 
     document.getElementById('statement-export-total').innerText = `$ ${total.toLocaleString()}`;
-    document.getElementById('statement-export-title').innerText = `${curY}年 夥伴結算單（${role}）`;
+    document.getElementById('statement-export-title').innerText = `${curY}年 分潤結算單（${role}）`;
 
     const originalText = btn ? btn.innerHTML : null;
     if (btn) { btn.innerHTML = "⏳ 正在處理..."; btn.style.pointerEvents = 'none'; btn.style.opacity = '0.7'; }
@@ -1478,7 +1462,7 @@ async function downloadStatementPDF(btn = window.event?.currentTarget) {
     el.style.display = 'block';
     let opt = {
         margin: [0.5, 0.5, 0.5, 0.5],
-        filename: `${curY}年_夥伴結算單.pdf`,
+        filename: `${curY}年_分潤結算單.pdf`,
         image: { type: 'jpeg', quality: 0.92 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
         jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait', compress: true },
@@ -2182,7 +2166,6 @@ function updateMonthlyReport() {
                     <div class="jelly-stat"><span class="jelly-label">已收金額</span><span class="jelly-val" style="color:#00D26A;">$ ${r.toLocaleString()}</span></div>
                     <div class="jelly-stat"><span class="jelly-label">公司分潤</span><span class="jelly-val">$ ${c1.toLocaleString()}</span></div>
                     <div class="jelly-stat"><span class="jelly-label">老闆分潤</span><span class="jelly-val">$ ${c2.toLocaleString()}</span></div>
-                    <div class="jelly-stat"><span class="jelly-label">夥伴分潤</span><span class="jelly-val" style="color:#BF5AF2;">$ ${c3.toLocaleString()}</span></div>
                 </div>
             </div>`;
         }
@@ -2536,35 +2519,114 @@ async function downloadPDF() {
     });
 }
 
-function initTable() {
-    const body = document.getElementById('tb');
-    if (!body) return;
-    body.dataset.needsRefresh = '';
-    if (body.closest('.page-content').hidden) return;
+const CASE_FIRST_BATCH = 32;
+const CASE_NEXT_BATCH = 64;
+let initialCaseBuild;
+let casePinObserver;
 
+function resetCasePins(body) {
+    casePinObserver?.disconnect();
+    casePinObserver = new IntersectionObserver(entries => {
+        for (const entry of entries) entry.target.classList.toggle('case-pinned', entry.isIntersecting);
+    }, { root: body.closest('.table-scroll'), rootMargin: '440px 0px' });
+}
+
+function caseRowPlan() {
     const count = parseInt(localStorage.getItem(`rowCount_${curY}`)) || 65;
-    const rows = document.createDocumentFragment();
-    for (let row = 0; row < count; row++) rows.append(createRow(row));
-    body.replaceChildren(rows);
-    for (let row = 0; row < count; row++) calc(row, 0, false);
-
     let empty = 0;
     for (let row = count - 1; row >= 0; row--) {
         const record = getRowData(row);
         if (record[0] || record[1] || record[2] || record[3] || record[9]) break;
         empty++;
     }
-    if (empty < 10) {
-        const reserve = document.createDocumentFragment();
-        for (let row = count; row < count + 10; row++) reserve.append(createRow(row));
-        body.append(reserve);
-        localStorage.setItem(`rowCount_${curY}`, count + 10);
+    return { count, total: empty < 10 ? count + 10 : count, year: curY };
+}
+
+function appendCaseBatch(body, start, end, existing) {
+    const markup = [];
+    for (let row = start; row < end; row++) markup.push(buildCaseRowMarkup(row));
+    body.insertAdjacentHTML('beforeend', markup.join(''));
+    for (let row = start; row < end; row++) {
+        const element = document.getElementById(`r${row}`);
+        const selected = document.getElementById(`r${row}c4`);
+        casePinObserver.observe(element);
+        if (selected.value) colorizeTypeSelect(selected);
+        if (row < existing) calc(row, 0, false);
     }
-    document.getElementById('mainTable').classList.toggle('amounts-hidden', localStorage.getItem('vB_AmountsHidden') === '1');
-    document.getElementById('toggleAmountsBtn').classList.toggle('active', localStorage.getItem('vB_AmountsHidden') === '1');
+}
+
+function finishCaseTable(body, plan) {
+    if (plan.count !== plan.total) localStorage.setItem(`rowCount_${plan.year}`, plan.total);
+    const amountsHidden = localStorage.getItem('vB_AmountsHidden') === '1';
+    document.getElementById('mainTable').classList.toggle('amounts-hidden', amountsHidden);
+    document.getElementById('toggleAmountsBtn').classList.toggle('active', amountsHidden);
     delete body.dataset.needsRefresh;
     renderVipBubbles();
     filterTable(0);
+    updateSplitWarnBadge();
+}
+
+function initTable() {
+    const body = document.getElementById('tb');
+    if (!body) return;
+    body.dataset.needsRefresh = '';
+    if (body.closest('.page-content').hidden || initialCaseBuild) return;
+
+    const plan = caseRowPlan();
+    body.replaceChildren();
+    resetCasePins(body);
+    appendCaseBatch(body, 0, plan.total, plan.count);
+    finishCaseTable(body, plan);
+}
+
+function buildFirstCaseTable(body) {
+    if (initialCaseBuild) return initialCaseBuild;
+    const panel = body.closest('.page-content');
+    const progress = document.getElementById('cases-load-progress');
+    const batch = document.getElementById('simpleBatchBtn');
+    const sort = document.getElementById('sortByClientBtn');
+    panel.dataset.caseLoading = '';
+    batch.disabled = true;
+    sort.disabled = true;
+    progress.hidden = false;
+
+    const giveBrowserAFrame = () => new Promise(resolve => {
+        requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+    initialCaseBuild = (async () => {
+        try {
+            await giveBrowserAFrame();
+            while (true) {
+                const plan = caseRowPlan();
+                delete body.dataset.needsRefresh;
+                body.replaceChildren();
+                resetCasePins(body);
+
+                for (let start = 0; start < plan.total;) {
+                    if (plan.year !== curY || 'needsRefresh' in body.dataset) break;
+                    const end = Math.min(plan.total, start + (start === 0 ? CASE_FIRST_BATCH : CASE_NEXT_BATCH));
+                    appendCaseBatch(body, start, end, plan.count);
+                    if (start === 0 || document.getElementById('fK').value || activeVipFilter || currentMonthFilter !== 'all') {
+                        filterTable(0);
+                    }
+                    progress.textContent = `載入案件中 ${end} / ${plan.total}`;
+                    start = end;
+                    if (start < plan.total) await giveBrowserAFrame();
+                }
+                if (plan.year === curY && !('needsRefresh' in body.dataset)) {
+                    finishCaseTable(body, plan);
+                    return;
+                }
+            }
+        } finally {
+            delete panel.dataset.caseLoading;
+            batch.disabled = false;
+            sort.disabled = false;
+            progress.hidden = true;
+            initialCaseBuild = null;
+        }
+    })();
+    return initialCaseBuild;
 }
 
 // V3.76 依客戶排列：一鍵把整年的案子重新排好，直接存成新的順序
@@ -2605,70 +2667,53 @@ window.sortRowsByClient = sortRowsByClient;
 let dragSrcRow = null;
 let fStart = null, fCur = null, fCol = null;
 
-function g21Checked(saved) { return saved[21] === true || saved[21] === 'true'; }
+function buildCaseRowMarkup(r) {
+    const saved = getRowData(r);
+    const cells = [`<td><div class="drag-handle" onmousedown="this.closest('tr').draggable=true" onmouseup="this.closest('tr').draggable=false" onmouseleave="this.closest('tr').draggable=false">⋮⋮</div></td>`];
 
-function createRow(r) {
-    let tr = document.createElement('tr'); tr.id = `r${r}`;
-    tr.addEventListener('dragstart', handleDragStart); tr.addEventListener('dragover', handleDragOver); tr.addEventListener('dragleave', handleDragLeave); tr.addEventListener('drop', handleDrop); tr.addEventListener('dragend', handleDragEnd);
-    let hTd = document.createElement('td'); hTd.innerHTML = `<div class="drag-handle" onmousedown="this.closest('tr').setAttribute('draggable','true')" onmouseup="this.closest('tr').setAttribute('draggable','false')" onmouseleave="this.closest('tr').closest('tr').setAttribute('draggable','false')">⋮⋮</div>`;
-    tr.appendChild(hTd);
-    let saved = getRowData(r);
-    
-    for(let c=0; c<22; c++) {
-        let td = document.createElement('td'), val = saved[c] || '';
-        td.className = 'calc-cell'; 
-        
-        if (c === 6 || c === 12 || c === 13 || c === 21) {
-            td.style.display = 'none';
-        }
-        
-        if (c===1) {
-            td.innerHTML = `<div class="id-ghost" id="r${r}c${c}ghost"></div><input type="text" id="r${r}c${c}" class="id-input" value="${val}" autocomplete="off" oninput="handleIdInput(${r})" onkeydown="handleIdKeydown(event, ${r})" onblur="checkIdDuplicate(${r})"><div class="fill-handle" onmousedown="startFill(event, ${r}, ${c})"></div>`;
-        }
-        else if (c===2) {
-            td.innerHTML = `<input type="text" id="r${r}c${c}" value="${val}" autocomplete="off" onfocus="openMainVipMenu(this, ${r})" oninput="filterMainVipMenu(this.value); calc(${r},${c})">`;
-        }
-        else if (c===7 || c===21) td.innerHTML=`<input type="checkbox" id="r${r}c${c}" ${(val===true||val==='true')?'checked':''} onchange="calc(${r},${c})">`;
-        else if (c===4 || c===6) {
-            let ops = (opts[c]||[]).map(o => `<option value="${o}" ${val===o?'selected':''}>${o}</option>`).join('');
-            td.innerHTML = `<select id="r${r}c${c}" class="${c===4?'type-chip':''}" onchange="handleOptChange(${r},${c})"><option value="">--</option>${ops}<option value="__ADD__">+</option><option value="__DEL__">-</option></select>`;
-            if (c === 4) colorizeTypeSelect(td.querySelector('select'));
-        } else if (c===3) {
-            td.innerHTML = `<div class="proj-name-cell"><div class="contract-trigger ${saved[25] ? 'has-value' : ''}" id="r${r}c25trigger" onclick="event.stopPropagation(); openContractMenu(this, ${r})" title="所屬合約包"><i class="fas fa-link"></i></div><input type="hidden" id="r${r}c25" value="${saved[25] || ''}"><input type="text" id="r${r}c${c}" value="${val}" oninput="calc(${r},${c})"><span class="addon-chip" id="r${r}addon" onclick="event.stopPropagation(); openAddonEditor(${r})" title="追加費用">＋</span><input type="hidden" id="r${r}c24" value="${saved[24] || '製'}"><input type="hidden" id="r${r}c26" value="${saved[26] || ''}"><span class="done-badge ${saved[24] === '完' ? 'active' : ''}" id="r${r}c24badge" onclick="event.stopPropagation(); toggleDoneFlag(${r})" title="綠：製作完成"></span><span class="settled-badge" id="r${r}c3badge" onclick="event.stopPropagation(); toggleSettled(${r})" title="黃：已收款"></span><span class="partner-badge" id="r${r}c21badge" onclick="event.stopPropagation(); togglePartnerPaid(${r})" title="紫：已分潤夥伴"></span></div>`;
-        } else if (c===9) {
-            td.classList.add('net-cell');
-            td.innerHTML = `<input type="text" id="r${r}c9" value="${val}" oninput="calc(${r},9)" onchange="onContractNetChange(${r})"><span class="net-total" id="r${r}c9total"></span>`;
-        } else if (c===20) {
-            td.innerHTML = `<input type="text" id="r${r}c${c}" value="${val}" title="${val.replace(/"/g,'&quot;')}" oninput="this.title=this.value; calc(${r},${c})">`;
+    for (let c = 0; c < 22; c++) {
+        const value = saved[c] || '';
+        const val = qtEsc(String(value));
+        const classes = ['calc-cell'];
+        if (c === 9) classes.push('net-cell');
+        if (c === 17 || c === 18) classes.push('amt-col');
+        const hidden = [6,12,13,16,19,21].includes(c);
+        const id = `r${r}c${c}`;
+        let content;
+
+        if (c === 1) {
+            content = `<div class="id-ghost" id="${id}ghost"></div><input type="text" id="${id}" class="id-input" value="${val}" autocomplete="off" oninput="handleIdInput(${r})" onkeydown="handleIdKeydown(event, ${r})" onblur="checkIdDuplicate(${r})"><div class="fill-handle" onmousedown="startFill(event, ${r}, ${c})"></div>`;
+        } else if (c === 2) {
+            content = `<input type="text" id="${id}" value="${val}" autocomplete="off" onfocus="openMainVipMenu(this, ${r})" oninput="filterMainVipMenu(this.value); calc(${r},${c})">`;
+        } else if (c === 7) {
+            content = `<input type="checkbox" id="${id}" ${value === true || value === 'true' ? 'checked' : ''} onchange="calc(${r},${c})">`;
+        } else if (c === 16 || c === 19) {
+            content = `<input type="hidden" id="${id}" value="${val}">`;
+        } else if (c === 21) {
+            content = '';
+        } else if (c === 4 || c === 6) {
+            const options = (opts[c] || []).map(option => `<option value="${qtEsc(String(option))}" ${value === option ? 'selected' : ''}>${qtEsc(String(option))}</option>`).join('');
+            content = `<select id="${id}" class="${c === 4 ? 'type-chip' : ''}" onchange="handleOptChange(${r},${c})"><option value="">--</option>${options}<option value="__ADD__">+</option><option value="__DEL__">-</option></select>`;
+        } else if (c === 3) {
+            content = `<div class="proj-name-cell"><div class="contract-trigger ${saved[25] ? 'has-value' : ''}" id="r${r}c25trigger" onclick="event.stopPropagation(); openContractMenu(this, ${r})" title="所屬合約包"><i class="fas fa-link"></i></div><input type="hidden" id="r${r}c25" value="${qtEsc(String(saved[25] || ''))}"><input type="text" id="${id}" value="${val}" oninput="calc(${r},${c})"><span class="addon-chip" id="r${r}addon" onclick="event.stopPropagation(); openAddonEditor(${r})" title="追加費用">＋</span><input type="hidden" id="r${r}c24" value="${qtEsc(String(saved[24] || '製'))}"><input type="hidden" id="r${r}c26" value="${qtEsc(String(saved[26] || ''))}"><span class="done-badge ${saved[24] === '完' ? 'active' : ''}" id="r${r}c24badge" onclick="event.stopPropagation(); toggleDoneFlag(${r})" title="綠：製作完成"></span><span class="settled-badge" id="r${r}c3badge" onclick="event.stopPropagation(); toggleSettled(${r})" title="黃：已收款"></span></div>`;
+        } else if (c === 9) {
+            content = `<input type="text" id="${id}" value="${val}" oninput="calc(${r},9)" onchange="onContractNetChange(${r})"><span class="net-total" id="r${r}c9total"></span>`;
+        } else if (c === 20) {
+            content = `<input type="text" id="${id}" value="${val}" title="${val}" oninput="this.title=this.value; calc(${r},${c})">`;
         } else {
-            let ro = [0,10,11,13,17,18,19].includes(c);
-            td.innerHTML = `<input type="text" id="r${r}c${c}" value="${val}" class="${ro?'readonly':''}" ${ro?'readonly tabindex="-1"':''} oninput="calc(${r},${c})">`;
+            const readOnly = [0,10,11,13,17,18].includes(c);
+            content = `<input type="text" id="${id}" value="${val}" ${readOnly ? 'class="readonly" readonly tabindex="-1"' : ''} oninput="calc(${r},${c})">`;
         }
-        tr.appendChild(td);
+        cells.push(`<td class="${classes.join(' ')}"${hidden ? ' style="display:none"' : ''}>${content}</td>`);
 
         if (c === 4) {
-            let assignVal = saved[22] || '';
-            let hasChiu = assignVal.indexOf('杰') !== -1;
-            let hasWei = assignVal.indexOf('魏') !== -1;
-            let assignTd = document.createElement('td');
-            assignTd.className = 'calc-cell';
-            assignTd.innerHTML = `<input type="hidden" id="r${r}c22" value="${assignVal}">
-                <div style="display:flex; gap:4px; justify-content:center;">
-                    <span class="assign-badge ${hasChiu ? 'active-chiu' : ''}" id="r${r}c22badgeChiu" onclick="toggleAssign(${r}, '杰')" title="指派給邱仁杰">杰</span>
-                    <span class="assign-badge ${hasWei ? 'active-wei' : ''}" id="r${r}c22badgeWei" onclick="toggleAssign(${r}, '魏')" title="指派給魏敏軒">魏</span>
-                </div>`;
-            tr.appendChild(assignTd);
+            const assign = String(saved[22] || '');
+            const active = assign.includes('杰') ? 'active-chiu' : '';
+            cells.push(`<td class="calc-cell"><input type="hidden" id="r${r}c22" value="${qtEsc(assign)}"><div style="display:flex; justify-content:center"><span class="assign-badge ${active}" id="r${r}c22badgeChiu" onclick="toggleAssign(${r})" title="指派給邱仁杰">杰</span></div></td>`);
         }
-
-        if ([17, 18, 19].includes(c)) td.classList.add('amt-col');
     }
-    
-    let delTd = document.createElement('td');
-    delTd.className = 'calc-cell';
-    delTd.innerHTML = `<div class="row-actions"><span class="btn-row-copy" onclick="duplicateProjectRow(${r})" title="複製這一列（細項、分潤一起複製）">⧉</span><span class="btn-row-del" onclick="deleteProjectRow(${r})" title="刪除此案件">✕</span></div>`;
-    tr.appendChild(delTd);
-    
-    return tr;
+    cells.push(`<td class="calc-cell"><div class="row-actions"><span class="btn-row-copy" onclick="duplicateProjectRow(${r})" title="複製此案件">⧉</span><span class="btn-row-del" onclick="deleteProjectRow(${r})" title="刪除此案件">✕</span></div></td>`);
+    return `<tr id="r${r}" ondragstart="handleDragStart.call(this,event)" ondragover="handleDragOver.call(this,event)" ondragleave="handleDragLeave.call(this,event)" ondrop="handleDrop.call(this,event)" ondragend="handleDragEnd.call(this,event)">${cells.join('')}</tr>`;
 }
 
 let currentMainRow = null;
@@ -2829,7 +2874,16 @@ function duplicateProjectRow(r) {
     const prefix = (String(src[1] || '').trim().match(/^[A-Za-z]+/) || [''])[0];
     copy[1] = prefix ? (computeNextIdForPrefix(prefix, -1) || '') : '';
     copy[0] = ''; copy[5] = ''; copy[8] = ''; copy[12] = ''; copy[20] = ''; copy[23] = '';
-    copy[21] = false; copy[24] = '製'; copy[27] = [];
+    delete copy[16];
+    delete copy[19];
+    delete copy[21];
+    copy[22] = String(copy[22] || '').includes('杰') ? '杰' : '';
+    if (Array.isArray(copy[28])) for (const item of copy[28]) {
+        if (!item) continue;
+        item.pp = 0;
+        item.assign = String(item.assign || '').includes('杰') ? '杰' : '';
+    }
+    copy[24] = '製'; copy[27] = [];
     recalcRowValues(copy);
 
     all.splice(r + 1, 0, copy);
@@ -3159,7 +3213,7 @@ function filterInvoiceTable() {
 // 旁邊浮出「加總／平均／計數」。Shift＋點 延伸範圍、Ctrl（Mac 用 ⌘）＋點 加選單格，Esc 或點別的地方取消。
 let selectedCells = new Set();
 let selAnchor = null, selPending = false, selActive = false, selLastTd = null;
-const SEL_SKIP = '.drag-handle, .fill-handle, select, input[type="checkbox"], .btn-row-del, .btn-row-copy, .addon-chip, .contract-trigger, .assign-badge, .done-badge, .settled-badge, .partner-badge';
+const SEL_SKIP = '.drag-handle, .fill-handle, select, input[type="checkbox"], .btn-row-del, .btn-row-copy, .addon-chip, .contract-trigger, .assign-badge, .done-badge, .settled-badge';
 
 function selRows(tbody) { return [...tbody.children].filter(tr => tr.style.display !== 'none'); }
 function selPos(td) {
@@ -3322,27 +3376,12 @@ function toggleSettled(r) {
 }
 window.toggleSettled = toggleSettled;
 
-function togglePartnerPaid(r) {
-    let cb = document.getElementById(`r${r}c21`);
-    if (cb) { cb.checked = !cb.checked; calc(r, 21, true); }
-}
-window.togglePartnerPaid = togglePartnerPaid;
-
-function toggleAssign(r, who) {
+function toggleAssign(r) {
     if (itemList(getRowData(r)).length) { openAddonEditor(r); return; }
     const hidden = document.getElementById(`r${r}c22`);
     if (!hidden) return;
-    let cur = hidden.value || '';
-    let hasChiu = cur.indexOf('杰') !== -1;
-    let hasWei = cur.indexOf('魏') !== -1;
-    if (who === '杰') hasChiu = !hasChiu;
-    if (who === '魏') hasWei = !hasWei;
-    const newVal = (hasChiu ? '杰' : '') + (hasWei ? '魏' : '');
-    hidden.value = newVal;
-    const weiBadge = document.getElementById(`r${r}c22badgeWei`);
-    const chiuBadge = document.getElementById(`r${r}c22badgeChiu`);
-    if (weiBadge) weiBadge.classList.toggle('active-wei', hasWei);
-    if (chiuBadge) chiuBadge.classList.toggle('active-chiu', hasChiu);
+    hidden.value = hidden.value.includes('杰') ? hidden.value.replaceAll('杰', '') : '杰' + hidden.value;
+    document.getElementById(`r${r}c22badgeChiu`)?.classList.toggle('active-chiu', hidden.value.includes('杰'));
     calc(r, 22, true);
 }
 window.toggleAssign = toggleAssign;
@@ -3360,7 +3399,7 @@ window.toggleDoneFlag = toggleDoneFlag;
 // 未稅額是 0 的免費案子不檢查；有細項的案子看每一項各自加起來是不是 100
 function pctSumOk(pc, pb, pp) { return Math.abs(addonNum(pc) + addonNum(pb) + addonNum(pp) - 100) < 0.01; }
 function pctSumText(pc, pb, pp) { return String(+(addonNum(pc) + addonNum(pb) + addonNum(pp)).toFixed(2)); }
-function refreshSplitCheck(r) {
+function refreshSplitCheck(r, scheduleBadge = true) {
     const tr = document.getElementById(`r${r}`);
     const els = [14, 15, 16].map(c => document.getElementById(`r${r}c${c}`));
     if (!tr || els.some(el => !el)) return;
@@ -3375,13 +3414,15 @@ function refreshSplitCheck(r) {
             if (wrong.length) { bad = true; tip = `細項的 % 加起來不是 100：\n${wrong.map(it => `・${it.name}：${pctSumText(it.pc, it.pb, it.pp)}%`).join('\n')}\n點案名旁的標籤去改`; }
         } else if (!pctSumOk(els[0].value, els[1].value, els[2].value)) {
             bad = true;
-            tip = `公司＋老闆＋夥伴 加起來是 ${pctSumText(els[0].value, els[1].value, els[2].value)}%，要剛好 100%`;
+            tip = `含已封存比例的分潤合計為 ${pctSumText(els[0].value, els[1].value, els[2].value)}%，要剛好 100%`;
         }
     }
     els.forEach(el => { const td = el.closest('td'); td.classList.toggle('split-warn', bad); td.title = bad ? tip : ''; });
     tr.classList.toggle('has-split-warn', bad);
-    clearTimeout(window._splitCountTimer);
-    window._splitCountTimer = setTimeout(updateSplitWarnBadge, 300);
+    if (scheduleBadge) {
+        clearTimeout(window._splitCountTimer);
+        window._splitCountTimer = setTimeout(updateSplitWarnBadge, 300);
+    }
 }
 function updateSplitWarnBadge() {
     const badge = document.getElementById('split-warn-badge');
@@ -3440,7 +3481,7 @@ function refreshAddonChip(r) {
     } else {
         chip.textContent = (items.length ? `${items.length}項` : '') + (list.length ? `${items.length ? ' ' : ''}+${addonShort(sum)}` : '');
         const lines = [];
-        if (items.length) lines.push('細項：', ...items.map(it => `・${String(it.name || '').trim() || '項目'}　$${addonNum(it.amount).toLocaleString()}${it.assign ? `（${it.assign}）` : ''}`));
+        if (items.length) lines.push('細項：', ...items.map(it => `・${String(it.name || '').trim() || '項目'}　$${addonNum(it.amount).toLocaleString()}${String(it.assign || '').includes('杰') ? '（杰）' : ''}`));
         if (list.length) lines.push('追加：', ...list.map(a => `・${String(a.desc || '').trim() || '追加費用'}　$${addonNum(a.amount).toLocaleString()}`));
         chip.title = lines.join('\n');
     }
@@ -3468,42 +3509,39 @@ function renderCeItems() {
     document.getElementById('ce-item-list').innerHTML = lines.map((it, i) => {
         const bad = (String(it.name).trim() || String(it.amount).trim()) && !pctSumOk(it.pc, it.pb, it.pp);
         return `
-        <div class="ce-item-row ${bad ? 'bad' : ''}" ${bad ? `title="三個 % 加起來是 ${pctSumText(it.pc, it.pb, it.pp)}%，要剛好 100%"` : ''}>
+        <div class="ce-item-row ${bad ? 'bad' : ''}" ${bad ? `title="含已封存比例的分潤合計為 ${pctSumText(it.pc, it.pb, it.pp)}%，要剛好 100%"` : ''}>
             <input type="text" value="${qtEsc(it.name)}" oninput="window._addonDraft.lines[${i}].name=this.value">
             <input type="number" class="num" value="${qtEsc(it.amount)}" onwheel="this.blur()" oninput="window._addonDraft.lines[${i}].amount=this.value; updateAddonSum()">
             <div class="ce-assign">
                 <span class="assign-badge ${it.assign.includes('杰') ? 'active-chiu' : ''}" onclick="ceToggleAssign(${i}, '杰')">杰</span>
-                <span class="assign-badge ${it.assign.includes('魏') ? 'active-wei' : ''}" onclick="ceToggleAssign(${i}, '魏')">魏</span>
             </div>
             <input type="number" class="num pct" value="${qtEsc(it.pc)}" onwheel="this.blur()" oninput="cePct(${i}, 'pc', this.value)">
             <input type="number" class="num pct" value="${qtEsc(it.pb)}" onwheel="this.blur()" oninput="cePct(${i}, 'pb', this.value)">
-            <input type="number" class="num pct" value="${qtEsc(it.pp)}" onwheel="this.blur()" oninput="cePct(${i}, 'pp', this.value)">
             <button onclick="ceRemoveItem(${i})" title="刪除這項">✕</button>
         </div>`;
     }).join('') || `<div class="addon-empty">沒有細項，這個案子就照原本「未稅額」和整筆的 % 計算</div>`;
     updateAddonSum();
 }
 function cePct(i, key, v) {
+    if (key !== 'pc' && key !== 'pb') return;
     window._addonDraft.lines[i][key] = v;
     const it = window._addonDraft.lines[i];
     const bad = (String(it.name).trim() || String(it.amount).trim()) && !pctSumOk(it.pc, it.pb, it.pp);
     const rowEl = document.querySelectorAll('#ce-item-list .ce-item-row')[i];
     rowEl.classList.toggle('bad', !!bad);
-    rowEl.title = bad ? `三個 % 加起來是 ${pctSumText(it.pc, it.pb, it.pp)}%，要剛好 100%` : '';
+    rowEl.title = bad ? `含已封存比例的分潤合計為 ${pctSumText(it.pc, it.pb, it.pp)}%，要剛好 100%` : '';
     updateAddonSum();
 }
-function ceToggleAssign(i, who) {
-    const it = window._addonDraft.lines[i];
-    let hasC = it.assign.includes('杰'), hasW = it.assign.includes('魏');
-    if (who === '杰') hasC = !hasC; else hasW = !hasW;
-    it.assign = (hasC ? '杰' : '') + (hasW ? '魏' : '');
+function ceToggleAssign(i) {
+    const item = window._addonDraft.lines[i];
+    item.assign = item.assign.includes('杰') ? item.assign.replaceAll('杰', '') : '杰' + item.assign;
     renderCeItems();
 }
 function ceAddItem() {
     const lines = window._addonDraft.lines;
     const last = lines[lines.length - 1];
-    const [pc, pb, pp] = last ? [last.pc, last.pb, last.pp] : window._addonDraft.defaultPct;
-    lines.push({ name: '', amount: '', assign: '', pc: pc || '', pb: pb || '', pp: pp || '' });
+    const [pc, pb] = last ? [last.pc, last.pb] : window._addonDraft.defaultPct;
+    lines.push({ name: '', amount: '', assign: '', pc: pc || '', pb: pb || '', pp: '' });
     renderCeItems();
     const rows = document.querySelectorAll('#ce-item-list .ce-item-row');
     if (rows.length) rows[rows.length - 1].querySelector('input').focus();
@@ -3542,7 +3580,7 @@ function updateAddonSum() {
             <div class="ce-sum-row"><span>細項合計${disc < 100 ? `（合約折扣會在存檔後平均分攤）` : ''}</span><b>${fmt(sp.base)}</b></div>
             ${addon ? `<div class="ce-sum-row addon"><span>追加費用</span><b>＋${fmt(addon).slice(2)}</b></div>` : ''}
             <div class="ce-sum-row total"><span>未稅額</span><b>${fmt(sp.base + addon)}</b></div>
-            <div class="ce-split"><span>公司 <b>${fmt(sp.c)}</b></span><span>老闆 <b>${fmt(sp.b)}</b></span><span>夥伴 <b>${fmt(sp.p)}</b></span></div>`;
+            <div class="ce-split"><span>公司 <b>${fmt(sp.c)}</b></span><span>老闆 <b>${fmt(sp.b)}</b></span></div>`;
     } else {
         box.innerHTML = addon ? `<div class="ce-sum-row addon"><span>追加費用合計</span><b>＋${fmt(addon).slice(2)}</b></div>` : '';
     }
@@ -3759,8 +3797,7 @@ function calc(r, c, save=true) {
         const disc = itemDiscountPercent(rowForItems);
         s(26, disc < 100 ? String(itemRawSum(rowForItems)) : '');
         s(22, iSplit.assign);
-        const wb = document.getElementById(`r${r}c22badgeWei`), cb = document.getElementById(`r${r}c22badgeChiu`);
-        if (wb) wb.classList.toggle('active-wei', iSplit.assign.includes('魏'));
+        const cb = document.getElementById(`r${r}c22badgeChiu`);
         if (cb) cb.classList.toggle('active-chiu', iSplit.assign.includes('杰'));
     }
     let addonTotal = addonSum(getRowData(r));
@@ -3799,27 +3836,32 @@ function calc(r, c, save=true) {
 
     let badge = document.getElementById(`r${r}c3badge`);
     if (badge) badge.classList.toggle('active', isSettled);
-    let partnerBadge = document.getElementById(`r${r}c21badge`);
-    let isPartnerPaid = g(21) === true;
-    if (partnerBadge) partnerBadge.classList.toggle('active', isPartnerPaid);
     let doneBadge = document.getElementById(`r${r}c24badge`);
     let isDone = g(24) === '完';
     if (doneBadge) doneBadge.classList.toggle('active', isDone);
     colorizeProjName(r);
     refreshAddonChip(r);
-    refreshSplitCheck(r);
+    refreshSplitCheck(r, save);
 
-    if (row) row.classList.toggle('is-all-done', isSettled && isPartnerPaid && isDone);
+    if (row) row.classList.toggle('is-all-done', isSettled && isDone);
     
     if(save) {
         let existingRow = getRowData(r);
-        setRowData(r, {...existingRow, 0:g(0), 1:g(1), 2:g(2), 3:g(3), 4:g(4), 5:g(5), 6:g(6), 7:g(7), 8:g(8), 9:g(9), 10:g(10), 11:g(11), 12:g(12), 13:rem, 14:g(14), 15:g(15), 16:g(16), 17:g(17), 18:g(18), 19:g(19), 20:g(20), 21:g(21), 22:g(22), 24:g(24), 25:g(25), 26:g(26)});
+        setRowData(r, {...existingRow, 0:g(0), 1:g(1), 2:g(2), 3:g(3), 4:g(4), 5:g(5), 6:g(6), 7:g(7), 8:g(8), 9:g(9), 10:g(10), 11:g(11), 12:g(12), 13:rem, 14:g(14), 15:g(15), 16:g(16), 17:g(17), 18:g(18), 19:g(19), 20:g(20), 22:g(22), 24:g(24), 25:g(25), 26:g(26)});
         
         if(window.calcTimer1) clearTimeout(window.calcTimer1);
+        const editedYear = curY;
         window.calcTimer1 = setTimeout(() => {
-            let ec = 0; for(let i=rc-1; i>=0; i--){ let dr = getRowData(i); if(!dr[0]&&!dr[1]&&!dr[2]&&!dr[3]&&!dr[9]) ec++; else break; }
-            if (ec < 10) { for(let i=0; i<10; i++) { document.getElementById('tb').appendChild(createRow(rc++)); } localStorage.setItem(`rowCount_${curY}`, rc); }
-            filterTable(); 
+            if (editedYear !== curY) return;
+            if (!initialCaseBuild) {
+                const body = document.getElementById('tb');
+                const plan = caseRowPlan();
+                if (body && plan.total > plan.count) {
+                    appendCaseBatch(body, plan.count, plan.total, plan.count);
+                    localStorage.setItem(`rowCount_${plan.year}`, plan.total);
+                }
+            }
+            filterTable();
         }, 400);
     }
 }
@@ -4648,7 +4690,7 @@ async function applyContractDiscount(name) {
     const discount = discountInputToPercent(input.value);
     if (discount === null) { await uiAlert("看不懂這個折數。\n\n打 9 或 90 = 九折\n打 92 或 9.2 = 92 折\n空白或 0 = 原價"); input.focus(); return; }
     const displayText = discount >= 100 ? '原價(不打折)' : `打 ${formatDiscountLabel(discount)}`;
-    if (!(await uiConfirm(`確定要把「${name}」底下所有案子的折扣改成 ${displayText} 嗎？\n\n折扣金額會平均分攤到每一支影片（有細項的案子每一項算一支）。\n會直接改動未稅額、稅金、含稅總額、公司/老闆/夥伴金額。`, "套用折扣確認"))) return;
+    if (!(await uiConfirm(`確定要把「${name}」底下所有案子的折扣改成 ${displayText} 嗎？\n\n折扣金額會平均分攤到每一支影片（有細項的案子每一項算一支）。\n會直接改動未稅額、稅金、含稅總額、分潤金額。`, "套用折扣確認"))) return;
 
     const test = recomputeContract(name, { percent: discount, dryRun: true });
     if (!test.ok) { await uiAlert(`平均分攤後每支要折約 $${test.share.toLocaleString()}，但這些影片本身比這個金額還便宜，沒辦法套用：\n\n${test.tooSmall.join('\n')}`); return; }
@@ -4857,8 +4899,16 @@ document.addEventListener('keydown', function(e) {
     else if (e.key === 'ArrowRight' && (e.target.tagName==='SELECT' || e.target.type==='checkbox' || selStart === valLen)) nextId = `${prefix}${r}c${c+1}`;
     
     if (nextId) { 
-        let el = document.getElementById(nextId); 
-        if (el) { 
+        let el = document.getElementById(nextId);
+        if (!isInv && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+            const direction = e.key === 'ArrowLeft' ? -1 : 1;
+            let column = c + direction;
+            while (column >= 0 && column <= 21 && (!el || el.type === 'hidden' || !el.getClientRects().length)) {
+                column += direction;
+                el = document.getElementById(`r${r}c${column}`);
+            }
+        }
+        if (el && el.type !== 'hidden' && el.getClientRects().length) {
             e.preventDefault(); 
             el.focus(); 
             if(el.tagName==='INPUT' && el.type !== 'checkbox') {

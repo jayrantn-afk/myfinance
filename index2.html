@@ -107,10 +107,10 @@
         
         #mainTable { min-width: 1200px; table-layout: fixed; }
 
-        #mainTable th:nth-child(1), #mainTable td:nth-child(1) { position: sticky; left: 0; z-index: 6; }
-        #mainTable th:nth-child(2), #mainTable td:nth-child(2) { position: sticky; left: 25px; z-index: 6; }
-        #mainTable th:nth-child(3), #mainTable td:nth-child(3) { position: sticky; left: 95px; z-index: 6; }
-        #mainTable th:nth-child(4), #mainTable td:nth-child(4) { position: sticky; left: 140px; z-index: 6; }
+        #mainTable th:nth-child(1), #mainTable tbody tr.case-pinned > td:nth-child(1) { position: sticky; left: 0; z-index: 6; }
+        #mainTable th:nth-child(2), #mainTable tbody tr.case-pinned > td:nth-child(2) { position: sticky; left: 25px; z-index: 6; }
+        #mainTable th:nth-child(3), #mainTable tbody tr.case-pinned > td:nth-child(3) { position: sticky; left: 95px; z-index: 6; }
+        #mainTable th:nth-child(4), #mainTable tbody tr.case-pinned > td:nth-child(4) { position: sticky; left: 140px; z-index: 6; }
         #mainTable th:nth-child(-n+4) { z-index: 11; }
         #mainTable tbody tr:nth-child(odd) td:nth-child(-n+4) { background: #FFFFFF; }
         #mainTable tbody tr:nth-child(even) td:nth-child(-n+4) { background: #F7F9FC; }
@@ -766,7 +766,7 @@
         .ce-sec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
         .ce-sec-head b { font-size: 14px; font-weight: 900; color: var(--text-main); }
         .ce-sec-head span { font-size: 11px; color: var(--light); font-weight: 700; }
-        .ce-item-head, .ce-item-row { display: grid; grid-template-columns: 1fr 110px 64px 58px 58px 58px 28px; gap: 6px; align-items: center; }
+        .ce-item-head, .ce-item-row { display: grid; grid-template-columns: 1fr 110px 64px 58px 58px 28px; gap: 6px; align-items: center; }
         .ce-item-head { font-size: 11px; font-weight: 800; color: var(--light); margin-bottom: 6px; }
         .ce-item-row { margin-bottom: 6px; border-radius: 10px; }
         .ce-item-row input { height: 36px; border: 1px solid var(--card-border); border-radius: 8px; padding: 0 10px; font-size: 13px; font-weight: 700; outline: none; font-family: inherit; box-sizing: border-box; width: 100%; background: #FFF; min-width: 0; }
@@ -1023,7 +1023,7 @@
             .qt-btn, #qt-toast { transition: none; }
         }
     </style>
-    <link rel="stylesheet" href="studio-ui.css?v=split-1">
+    <link rel="stylesheet" href="studio-ui.css?v=fast-1">
 </head>
 <body data-studio="main" onclick="document.getElementById('yMenu').style.display='none'">
 
@@ -1162,7 +1162,7 @@
 
         <div class="ce-section">
             <div class="ce-sec-head"><b>細項</b><span>每一項可以有自己的負責人跟分潤 %</span></div>
-            <div class="ce-item-head"><span>項目</span><span>金額（未稅）</span><span>誰做</span><span>公司%</span><span>老闆%</span><span>夥伴%</span><span></span></div>
+            <div class="ce-item-head"><span>項目</span><span>金額（未稅）</span><span>誰做</span><span>公司%</span><span>老闆%</span><span></span></div>
             <div id="ce-item-list"></div>
             <button class="addon-add" onclick="ceAddItem()">＋ 新增細項</button>
         </div>
@@ -1325,7 +1325,7 @@
 
     </div>
 </div>
-<script src="finance-core.js?v=split-2"></script>
+<script src="finance-core.js?v=fast-1"></script>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -1397,13 +1397,7 @@
     }
 
     function mapPmProducer(assignVal) {
-        const v = assignVal || '';
-        const hasChiu = v.indexOf('杰') !== -1;
-        const hasWei = v.indexOf('魏') !== -1;
-        if (hasChiu && hasWei) return '一起';
-        if (hasChiu) return '邱仁杰';
-        if (hasWei) return '魏敏軒';
-        return '尚未暫定';
+        return String(assignVal || '').includes('杰') ? '邱仁杰' : '尚未暫定';
     }
 
     function isDoneStatus(s) {
