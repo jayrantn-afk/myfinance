@@ -1,13 +1,38 @@
 (() => {
     const sidebar = document.getElementById('appSidebar');
-    const entries = [...sidebar.querySelectorAll('.app-nav-item')];
+    const nav = sidebar.querySelector('.app-nav');
+    const entries = [...nav.querySelectorAll('.app-nav-item')];
+    const panelHost = document.getElementById('mainSlider');
     const mobile = document.querySelector('.studio-mobile');
+    const mobileEntries = [...mobile.querySelectorAll('[data-studio-page]')];
     const menu = mobile.querySelector('[data-studio-menu]');
     const title = document.getElementById('studio-page-title');
     const breakpoint = window.matchMedia('(max-width: 767px)');
     const setMenu = open => {
         sidebar.classList.toggle('studio-menu-open', open);
         menu.setAttribute('aria-expanded', String(open));
+    };
+
+    const positionIndicator = (container, active) => {
+        const indicator = container.querySelector('.studio-nav-indicator');
+        const rect = container.getBoundingClientRect();
+        if (!rect.width) {
+            indicator.removeAttribute('data-ready');
+            return;
+        }
+        const target = active.getBoundingClientRect();
+        indicator.style.setProperty('--pill-x', `${target.left - rect.left - container.clientLeft + container.scrollLeft}px`);
+        indicator.style.setProperty('--pill-y', `${target.top - rect.top - container.clientTop + container.scrollTop}px`);
+        indicator.style.setProperty('--pill-w', `${target.width}px`);
+        indicator.style.setProperty('--pill-h', `${target.height}px`);
+        indicator.dataset.ready = '';
+    };
+
+    const moveIndicators = () => {
+        const selected = entries.findIndex(entry => entry.classList.contains('active'));
+        if (selected < 0) return;
+        positionIndicator(nav, entries[selected]);
+        positionIndicator(mobile, mobileEntries.find(button => Number(button.dataset.studioPage) === selected) || menu);
     };
 
     const reflectPage = () => {
@@ -18,22 +43,25 @@
             if (index === selected) entry.setAttribute('aria-current', 'page');
             else entry.removeAttribute('aria-current');
         }
-        for (const button of mobile.querySelectorAll('[data-studio-page]')) {
+        for (const button of mobileEntries) {
             if (Number(button.dataset.studioPage) === selected) button.setAttribute('aria-current', 'page');
             else button.removeAttribute('aria-current');
         }
+        menu.classList.toggle('studio-current', !mobileEntries.some(button => button.hasAttribute('aria-current')));
+        moveIndicators();
     };
 
-    new MutationObserver(reflectPage).observe(sidebar.querySelector('.app-nav'), {
-        subtree: true, attributes: true, attributeFilter: ['class']
-    });
-    reflectPage();
-    for (const button of mobile.querySelectorAll('[data-studio-page]')) {
+    panelHost.addEventListener('studio:pagechange', reflectPage);
+    const resize = new ResizeObserver(moveIndicators);
+    resize.observe(nav);
+    resize.observe(mobile);
+    for (const button of mobileEntries) {
         button.addEventListener('click', () => {
             entries[Number(button.dataset.studioPage)].click();
             setMenu(false);
         });
     }
+    reflectPage();
     menu.addEventListener('click', () => {
         const open = menu.getAttribute('aria-expanded') !== 'true';
         setMenu(open);
@@ -41,7 +69,7 @@
     });
     for (const entry of entries) {
         entry.addEventListener('click', () => {
-            if (!breakpoint.matches) return;
+            if (!breakpoint.matches || !sidebar.classList.contains('studio-menu-open')) return;
             setMenu(false);
             (mobile.querySelector('[data-studio-page][aria-current]') || menu).focus();
         });
@@ -60,7 +88,6 @@
     for (const button of document.querySelectorAll('[data-studio-add]')) {
         button.addEventListener('click', () => {
             entries[0].click();
-            reflectPage();
             const search = document.getElementById('fK');
             search.value = '';
             if (activeVipFilter) toggleVipFilter(activeVipFilter);

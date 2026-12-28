@@ -94,8 +94,9 @@
         .role-btn.active { background: var(--primary); color: white; box-shadow: 0 4px 15px rgba(var(--primary-rgb), 0.3); }
 
         .viewport { flex: 1; overflow: hidden; position: relative; width: 100vw; }
-        .slider-container { display: flex; width: 600vw; height: 100%; transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1); }
-        .page-content { width: 100vw; height: 100%; padding: 0 30px 30px 30px; box-sizing: border-box; display: flex; flex-direction: column; flex-shrink: 0; }
+        .slider-container { width: 100%; height: 100%; }
+        .page-content { width: 100%; height: 100%; padding: 0 30px 30px 30px; box-sizing: border-box; display: flex; flex-direction: column; }
+        .page-content[hidden] { display: none; }
         
         .white-card { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(30px); border-radius: 24px; flex: 1; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.04); position: relative; border: 1px solid var(--glass-border); }
 
@@ -599,8 +600,6 @@
         .app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 
         .viewport { width: 100% !important; }
-        .slider-container { width: 900% !important; }
-        .page-content { width: calc(100% / 9) !important; content-visibility: auto; contain-intrinsic-size: 1000px 800px; }
         #qt-discount-final::-webkit-outer-spin-button,
         #qt-discount-final::-webkit-inner-spin-button {
             -webkit-appearance: none;
@@ -1028,7 +1027,7 @@
             .qt-btn, #qt-toast { transition: none; }
         }
     </style>
-    <link rel="stylesheet" href="studio-ui.css">
+    <link rel="stylesheet" href="studio-ui.css?v=motion-2">
 </head>
 <body data-studio="main" onclick="document.getElementById('yMenu').style.display='none'">
 
@@ -1257,7 +1256,8 @@
             </div>
             <button type="button" class="app-sidebar-toggle" onclick="toggleSidebar()" title="收合／展開側邊欄" aria-label="收合／展開側邊欄"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/></svg></button>
         </div>
-        <nav class="app-nav">
+        <nav class="app-nav" aria-label="工作區">
+            <span class="studio-nav-indicator" aria-hidden="true"></span>
             <button type="button" class="app-nav-item active" onclick="switchSlide(0, this)" title="案件明細"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 9v12"/></svg></span><span class="nav-label">案件明細</span></button>
             <button type="button" class="app-nav-item" onclick="switchSlide(1, this)" title="分潤結算"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16m-4 6 4 4-4 4m4-4H4"/></svg></span><span class="nav-label">分潤結算</span></button>
             <button type="button" class="app-nav-item" onclick="switchSlide(2, this)" title="月度總覽"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="nav-label">月度總覽</span></button>
@@ -1278,6 +1278,7 @@
     </aside>
 
     <nav class="studio-mobile" aria-label="主要功能">
+        <span class="studio-nav-indicator" aria-hidden="true"></span>
         <button type="button" data-studio-page="5"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>數據</span></button>
         <button type="button" data-studio-page="0"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 9v12"/></svg><span>案件</span></button>
         <button type="button" class="studio-add" data-studio-add aria-label="新增案件"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -1358,7 +1359,7 @@
             </div>
         </div>
         
-        <div class="page-content">
+        <div class="page-content" hidden>
             <div class="white-card st-page">
                 <div class="st-head">
                     <div class="st-title"><h2>分潤結算</h2><span class="st-year" id="st-year-label"></span></div>
@@ -1446,13 +1447,13 @@
             </div>
         </div>
 
-        <div class="page-content">
+        <div class="page-content" hidden>
             <div class="white-card" style="padding: 20px; overflow-y: auto; display: block; background: transparent; border: none; box-shadow: none;">
                 <div id="report-cards-container" class="report-card-grid"></div>
             </div>
         </div>
 
-        <div class="page-content">
+        <div class="page-content" hidden>
             <div class="white-card" id="invoice-view" style="padding: 0;">
 
                 <div style="padding: 20px 30px; border-bottom: 1px solid var(--card-border); flex-shrink: 0; display: flex; flex-direction: column; gap: 12px;">
@@ -1584,7 +1585,7 @@
             </div>
         </div>
 
-        <div class="page-content">
+        <div class="page-content" hidden>
             <div class="white-card">
                 <div class="month-nav-wrapper">
                     <div class="month-nav">
@@ -1606,7 +1607,7 @@
             </div>
         </div>
 
-        <div class="page-content">
+        <div class="page-content" hidden>
             <div class="dashboard-container">
                 <div class="dashboard-header">
                     <div class="dashboard-title-wrap">
@@ -1660,7 +1661,7 @@
             </div>
         </div>
 
-        <div class="page-content">
+        <div class="page-content" hidden>
             <div class="white-card" style="padding: 30px; overflow-y: auto; display: block;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 12px;">
                     <h2 style="margin: 0; font-weight: 900; color: var(--text-main);">📝 夥伴結算單</h2>
@@ -1721,7 +1722,7 @@
                 </div>
             </div>
         </div>
-        <div class="page-content qt-wrap">
+        <div class="page-content qt-wrap" hidden>
             <div class="white-card qt-page">
                 <div class="qt-toolbar">
                     <div class="qt-toolbar-left">
@@ -1813,7 +1814,7 @@
             </div>
         </div>
 
-        <div class="page-content">
+        <div class="page-content" hidden>
             <div class="white-card">
                 <div style="padding: 25px; display: flex; gap: 20px; height: 100%; box-sizing: border-box;">
                     <div style="width: 260px; flex-shrink: 0; border-right: 1px solid var(--card-border); padding-right: 20px; overflow-y: auto;">
@@ -2174,28 +2175,35 @@ function applyTheme(y) { const themes=['','theme-green','theme-blue','theme-red'
 async function addNewYear() { let y=await uiPrompt("請輸入要新增的年份:", ""); if(y){ if(!yArr.includes(y)){yArr.push(y);yArr.sort();localStorage.setItem('vB_List',JSON.stringify(yArr));} changeYear(y); renderYearList(); } }
 function renderYearList() { const l=document.getElementById('yList'); l.innerHTML=''; yArr.forEach(y=>l.innerHTML+=`<div class="year-item" onclick="changeYear('${y}')">${y}</div>`); }
 
-function switchSlide(idx, el) {
-    document.getElementById('mainSlider').style.transform = `translateX(-${idx * (100/9)}%)`;
-    const appMain = document.querySelector('.app-main');
-    if (appMain) appMain.classList.toggle('qt-mode', idx === 7);
-    document.querySelectorAll('.app-nav-item').forEach(t=>t.classList.remove('active')); 
-    if(el) el.classList.add('active');
-    
-    document.getElementById('tableFilterGroup').style.display = (idx === 0) ? 'flex' : 'none';
-    document.getElementById('invoiceManageSearchGroup').style.display = (idx === 4) ? 'flex' : 'none';
-    
+let slideRenderFrame;
+const slideRenderers = [
+    filterTable, renderSettlementPage, updateMonthlyReport, renderQuoteVipChips,
+    filterInvoiceTable, renderDashboard, renderStatement, renderQuotationPage, renderContractPage
+];
 
-    setTimeout(() => {
-        if(idx === 0) filterTable();
-        if(idx === 1) runSettleSearch();
-        if(idx === 2) updateMonthlyReport();
-        if(idx === 3) renderQuoteVipChips();
-        if(idx === 4) filterInvoiceTable();
-        if(idx === 5) renderDashboard(); 
-        if(idx === 6) renderStatement();
-        if(idx === 7) renderQuotationPage();
-        if(idx === 8) renderContractPage();
-    }, 100);
+function switchSlide(idx, el) {
+    const panelHost = document.getElementById('mainSlider');
+    const pages = panelHost.children;
+    const tabs = document.querySelectorAll('.app-nav-item');
+    const nextPage = pages[idx];
+    if (!nextPage) return;
+    const changed = nextPage.hidden;
+
+    for (const page of pages) page.hidden = page !== nextPage;
+    for (const tab of tabs) tab.classList.toggle('active', tab === (el || tabs[idx]));
+
+    document.querySelector('.app-main').classList.toggle('qt-mode', idx === 7);
+    document.getElementById('tableFilterGroup').style.display = idx === 0 ? 'flex' : 'none';
+    document.getElementById('invoiceManageSearchGroup').style.display = idx === 4 ? 'flex' : 'none';
+
+    if (changed) nextPage.classList.add('studio-page-enter');
+    panelHost.dispatchEvent(new Event('studio:pagechange'));
+    cancelAnimationFrame(slideRenderFrame);
+    const render = slideRenderers[idx];
+    // Let the browser paint the selection before rebuilding a data view.
+    slideRenderFrame = requestAnimationFrame(() => {
+        slideRenderFrame = requestAnimationFrame(() => render());
+    });
 }
 
 function selectDashboardMonth(val, text, el) {
@@ -2248,6 +2256,8 @@ function showClientProjects(monthStr, clientName) {
 }
 
 function renderDashboard() {
+    const pieCanvas = document.getElementById('pieChart');
+    if (pieCanvas.closest('.page-content').hidden) return;
     let filterMonth = document.getElementById('dbMonthFilter').value; 
     let count = parseInt(localStorage.getItem(`rowCount_${curY}`)) || 65;
     let totalProjects = 0, totalRevGross = 0, totalCol = 0, totalPen = 0;
@@ -2298,7 +2308,7 @@ function renderDashboard() {
     if(chartPie) chartPie.destroy();
     if(chartBar) chartBar.destroy();
     const colors = ['#3563FF', '#92A9F1', '#737F97', '#64A78E', '#9F8BD9', '#D08891', '#75A9C4', '#9A7894'];
-    let ctxPie = document.getElementById('pieChart').getContext('2d');
+    let ctxPie = pieCanvas.getContext('2d');
     chartPie = new Chart(ctxPie, {
         type: 'doughnut',
         data: { labels: Object.keys(typeData), datasets: [{ data: Object.values(typeData), backgroundColor: colors, borderWidth: 2, borderColor: '#fff', hoverOffset: 6 }] },
@@ -2538,6 +2548,11 @@ function stCollectRows() {
     return rows;
 }
 
+function renderSettlementPage() {
+    clearTimeout(window.settleTimer);
+    stRender();
+}
+
 function runSettleSearch() {
     clearTimeout(window.settleTimer);
     window.settleTimer = setTimeout(stRender, 30);
@@ -2561,6 +2576,9 @@ function stPass(r, tests, except) {
     for (const k in tests) { if (k !== except && !tests[k](r)) return false; }
     return true;
 }
+
+const settlementClientOrder = new Intl.Collator('zh-Hant');
+const settlementCaseOrder = new Intl.Collator(undefined, { numeric: true });
 
 function stRender() {
     const st = window.stState;
@@ -2595,13 +2613,13 @@ function stRender() {
     const keyOf = st.groupBy === 'client' ? (r => r.ckey) : (r => r.ym || '');
     const sorted = list.slice().sort((x, y) => {
         if (st.groupBy === 'client') {
-            const c = x.ckey.localeCompare(y.ckey, 'zh-Hant'); if (c) return c;
+            const c = settlementClientOrder.compare(x.ckey, y.ckey); if (c) return c;
             if (x.ym !== y.ym) return x.ym.localeCompare(y.ym);
         } else {
             if (x.ym !== y.ym) return (x.ym || '9999').localeCompare(y.ym || '9999');
-            const c = x.ckey.localeCompare(y.ckey, 'zh-Hant'); if (c) return c;
+            const c = settlementClientOrder.compare(x.ckey, y.ckey); if (c) return c;
         }
-        return x.id.localeCompare(y.id, undefined, { numeric: true });
+        return settlementCaseOrder.compare(x.id, y.id);
     });
     const groups = [];
     const gMap = {};
@@ -4206,7 +4224,7 @@ function sortRowsByClient() {
         if (x.tier === 2) return x.i - y.i;
         const c = x.client.localeCompare(y.client, 'zh-Hant'); if (c) return c;
         if (x.ym !== y.ym) return x.ym.localeCompare(y.ym);
-        const n = x.id.localeCompare(y.id, undefined, { numeric: true }); if (n) return n;
+        const n = settlementCaseOrder.compare(x.id, y.id); if (n) return n;
         return x.i - y.i;
     });
     rows.forEach((x, i) => localStorage.setItem(`d_${curY}_${i}`, JSON.stringify(x.d)));
@@ -6492,7 +6510,8 @@ window.onload = () => {
     if (localStorage.getItem('vB_SidebarCollapsed') === '1') {
         document.getElementById('appSidebar').classList.add('collapsed');
     }
-    initTable(); 
+    initTable();
+    filterTable();
     initInvoiceTable();
     renderYearList(); 
     if (localStorage.getItem('vB_AmountsHidden') === '1') {
@@ -7120,6 +7139,6 @@ window.onload = () => {
     };
     setTimeout(() => { window.autoPullDoneFlags(); }, 1500);
 </script>
-    <script src="studio-ui.js"></script>
+    <script src="studio-ui.js?v=motion-2"></script>
 </body>
 </html>
