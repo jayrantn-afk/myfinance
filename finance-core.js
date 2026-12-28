@@ -354,7 +354,7 @@ function renderYearList() { const l=document.getElementById('yList'); l.innerHTM
 const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'header-1';
+const studioAssetVersion = 'workbench-1';
 let studioStarted = false;
 let studioSelected = 0;
 let studioNavigation = 0;
@@ -1632,8 +1632,8 @@ function calcQuotationTotalsFromState(state) {
     return { subtotal, tax, total, includeTax, originalTotal, hasDiscount, discountAmount, discountedNet, discountedTax };
 }
 
-function calcQuotationTotal() {
-    const t = calcQuotationTotalsFromState(collectQuotationFormState());
+function calcQuotationTotal(state = collectQuotationFormState()) {
+    const t = calcQuotationTotalsFromState(state);
     const setText = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
     setText('qt-subtotal', t.subtotal.toLocaleString());
     setText('qt-tax', t.tax.toLocaleString());
@@ -1667,7 +1667,7 @@ function updateQtStatusChip() {
         text = '新報價單・尚未存檔';
     }
     if (qtDirty) text += '・有修改還沒存';
-    chip.textContent = text;
+    if (chip.textContent !== text) chip.textContent = text;
     chip.classList.toggle('dirty', qtDirty);
 }
 
@@ -1677,7 +1677,7 @@ function markQtDirty(v) {
 }
 
 function onQtFormChange() {
-    markQtDirty(true);
+    if (!qtDirty) markQtDirty(true);
     refreshQtPreview();
 }
 window.onQtFormChange = onQtFormChange;
@@ -1899,43 +1899,39 @@ function buildQuoteDocHTML(state, t, opts = {}) {
 
 // ---------- 即時預覽 ----------
 function refreshQtPreview() {
+    const state = collectQuotationFormState();
+    const totals = calcQuotationTotal(state);
     clearTimeout(qtPreviewTimer);
-    qtPreviewTimer = setTimeout(() => {
-        const t = calcQuotationTotal();
-        const paper = document.getElementById('qt-preview-paper');
-        if (!paper) return;
-        paper.innerHTML = buildQuoteDocHTML(collectQuotationFormState(), t, { preview: true });
-        fitQtPreview();
-    }, 60);
+    if (!document.getElementById('qt-preview-dialog')?.open) return;
+    qtPreviewTimer = setTimeout(() => paintStudioQuotePreview(state, totals), 140);
 }
 
-// V3.84 預覽一定整張紙都看得到：依右欄的高度把 A4 縮到剛好放得下，右欄寬度也跟著紙張比例調整，整頁不用捲動
-function fitQtPreview() {
-    const body = document.querySelector('.qt-body');
-    const pane = document.getElementById('qt-preview-pane');
-    const scaler = document.getElementById('qt-preview-scaler');
+function paintStudioQuotePreview(state, totals) {
+    const dialog = document.getElementById('qt-preview-dialog');
+    if (!dialog?.open) return;
     const paper = document.getElementById('qt-preview-paper');
-    const scaleLabel = document.getElementById('qt-preview-scale');
-    if (!body || !pane || !scaler || !paper) return;
-    const paperH = paper.offsetHeight || 1123;
-    const pad = 20;
-    const stacked = window.matchMedia('(max-width: 1250px)').matches;
-    let s;
-    if (stacked) {
-        s = Math.min(1, (pane.clientWidth - pad * 2) / 794);
-    } else {
-        const availH = body.clientHeight - pad * 2;
-        if (availH <= 0) return;
-        const maxW = body.clientWidth * (body.clientWidth < 1400 ? 0.40 : 0.46);
-        const wantW = Math.round(794 * (availH / paperH) + pad * 2);
-        const w = Math.max(360, Math.min(maxW, wantW));
-        if (Math.abs((parseFloat(body.style.getPropertyValue('--qt-prev-w')) || 0) - w) > 1) body.style.setProperty('--qt-prev-w', w + 'px');
-        s = Math.min(1, (w - pad * 2) / 794, availH / paperH);
-    }
-    paper.style.transform = `scale(${s})`;
-    scaler.style.width = (794 * s) + 'px';
-    scaler.style.height = (paperH * s) + 'px';
-    if (scaleLabel) scaleLabel.textContent = `${Math.round(s * 100)}%`;
+    paper.innerHTML = buildQuoteDocHTML(state, totals, { preview: true });
+    requestAnimationFrame(fitQtPreview);
+}
+
+function openStudioQuotePreview() {
+    const dialog = document.getElementById('qt-preview-dialog');
+    dialog.showModal();
+    const state = collectQuotationFormState();
+    paintStudioQuotePreview(state, calcQuotationTotalsFromState(state));
+}
+
+function fitQtPreview() {
+    if (!document.getElementById('qt-preview-dialog')?.open) return;
+    const pane = document.getElementById('qt-preview-pane');
+    const paper = document.getElementById('qt-preview-paper');
+    const scaler = document.getElementById('qt-preview-scaler');
+    const scale = Math.min(1, Math.max(0, (pane.clientWidth - 32) / 794));
+    const height = paper.offsetHeight;
+    paper.style.transform = `scale(${scale})`;
+    scaler.style.width = `${794 * scale}px`;
+    scaler.style.height = `${height * scale}px`;
+    document.getElementById('qt-preview-scale').textContent = `${Math.round(scale * 100)}%`;
 }
 function qeGrow(el) {
     if (!el) return;
@@ -1945,13 +1941,6 @@ function qeGrow(el) {
 window.qeGrow = qeGrow;
 window.addEventListener('resize', () => { if (window.qtInitialized) fitQtPreview(); });
 
-function setupQtPreviewObserver() {
-    const pane = document.getElementById('qt-preview-pane');
-    if (!pane || window._qtResizeObs || typeof ResizeObserver === 'undefined') return;
-    window._qtResizeObs = new ResizeObserver(() => fitQtPreview());
-    window._qtResizeObs.observe(pane);
-}
-
 // ---------- 頁面進入點 ----------
 function renderQuotationPage() {
     if (!window.qtInitialized) {
@@ -1959,11 +1948,11 @@ function renderQuotationPage() {
         if (!qtVal('qt-date')) qtSet('qt-date', qtTodayISO());
         if (!qtVal('qt-no')) qtSet('qt-no', generateQuoteNo(qtVal('qt-date')));
         if (termsAreEmpty()) applyDefaultTerms();
-        setupQtPreviewObserver();
+        renderQtItems();
     }
     populateQtClientList();
-    renderQtItems();
     updateQtStatusChip();
+    refreshQtPreview();
 }
 window.renderQuotationPage = renderQuotationPage;
 
@@ -4009,8 +3998,7 @@ function recalcRowValues(d) {
 }
 
 const CONTRACT_COLOR_PALETTE = ['#3B5B6B', '#3F5D3A', '#4B4B6E', '#5A4A3A', '#3E5C76', '#5C4B57', '#454545', '#5B3A47'];
-function contractColorFor(name) {
-    const contracts = getContracts();
+function contractColorFor(name, contracts = getContracts()) {
     if (contracts[name] && contracts[name].color) return { fg: contracts[name].color };
     let hash = 0;
     for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
@@ -4274,16 +4262,17 @@ function contractToday() {
 }
 function contractNum(v) { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(n) ? 0 : n; }
 
-function getContractRows(name) {
+function collectContractRows(names) {
     const yList = JSON.parse(localStorage.getItem('vB_List')) || [curY];
-    let rows = [];
+    const byName = new Map([...names].map(name => [name, []]));
     yList.forEach(year => {
         const rc = parseInt(localStorage.getItem(`rowCount_${year}`)) || 65;
         for (let r = 0; r < rc; r++) {
             const raw = localStorage.getItem(`d_${year}_${r}`);
             if (!raw) continue;
             let d; try { d = JSON.parse(raw); } catch (e) { continue; }
-            if (d[25] !== name) continue;
+            const rows = byName.get(d[25]);
+            if (!rows) continue;
             const hasInv = d[7] === true || d[7] === 'true';
             // V3.59：案子本身（會打折）跟追加費用（不打折）分開算，畫面才能分開列
             const parts = rowParts(d);
@@ -4301,9 +4290,17 @@ function getContractRows(name) {
                 orig: baseOrig + addon, origGross: baseOrigGross + addonGross, after, afterGross, unpaid });
         }
     });
-    rows.sort((a, b) => a.year === b.year ? a.row - b.row : a.year.localeCompare(b.year));
-    return rows;
+    for (const rows of byName.values()) {
+        rows.sort((a, b) => a.year === b.year ? a.row - b.row : a.year.localeCompare(b.year));
+    }
+    return byName;
 }
+
+function getContractRows(name) {
+    return collectContractRows([name]).get(name);
+}
+
+let studioContractRows = new Map();
 
 function summarizeContractRows(rows) {
     const keys = ['orig', 'origGross', 'after', 'afterGross', 'unpaid', 'base', 'baseOrig', 'baseOrigGross', 'baseGross', 'addon', 'addonGross'];
@@ -4320,26 +4317,30 @@ function renderContractPage() {
     const listEl = document.getElementById('contract-list');
     if (!listEl) return;
 
+    studioContractRows = collectContractRows(names);
     const active = names.filter(n => !contracts[n].completed);
+    if (!currentContractSelected || !contracts[currentContractSelected]) {
+        currentContractSelected = active[0] || null;
+    }
     const done = names.filter(n => contracts[n].completed);
     const doneCollapsed = localStorage.getItem('vB_ContractDoneCollapsed') !== '0';
 
     const itemHtml = (n) => {
-        const c = contractColorFor(n);
+        const c = contractColorFor(n, contracts);
         const info = contracts[n];
         const isActive = n === currentContractSelected;
-        const sum = summarizeContractRows(getContractRows(n));
+        const sum = summarizeContractRows(studioContractRows.get(n) || []);
         const sub = info.completed
             ? `已收款${info.completedAt ? '・' + info.completedAt : ''}`
             : `${formatDiscountLabel(info.discount ?? 100)}・${sum.count} 筆${sum.unpaid > 0 ? `・未收 $${sum.unpaid.toLocaleString()}` : ''}`;
         return `
-        <div class="ct-list-item ${info.completed ? 'is-done' : ''} ${isActive ? 'is-active' : ''}" style="--cc:${c.fg};" onclick="selectContract('${contractJsArg(n)}')">
+        <button type="button" class="ct-list-item ${info.completed ? 'is-done' : ''} ${isActive ? 'is-active' : ''}" style="--cc:${c.fg};" data-contract-name="${qtEsc(n)}" aria-pressed="${isActive}" onclick="selectContract(this.dataset.contractName)">
             <span class="ct-list-dot">${info.completed ? '✓' : ''}</span>
-            <div style="min-width:0; flex:1;">
-                <div class="ct-list-name">${qtEsc(n)}</div>
-                <div class="ct-list-sub">${sub}</div>
-            </div>
-        </div>`;
+            <span style="min-width:0; flex:1;">
+                <span class="ct-list-name">${qtEsc(n)}</span>
+                <span class="ct-list-sub">${sub}</span>
+            </span>
+        </button>`;
     };
 
     let html = '';
@@ -4359,9 +4360,9 @@ function renderContractPage() {
     const detailEl = document.getElementById('contract-detail');
     if (!detailEl) return;
     if (currentContractSelected && contracts[currentContractSelected]) {
-        renderContractDetail(currentContractSelected);
+        renderContractDetail(currentContractSelected, studioContractRows.get(currentContractSelected));
     } else {
-        detailEl.innerHTML = '<div style="color:var(--light); text-align:center; padding:80px 0; font-size:14px;">👈 請從左邊選擇一份合約</div>';
+        detailEl.innerHTML = '<div style="color:var(--light); text-align:center; padding:80px 0; font-size:14px;">選擇一份合約即可查看明細</div>';
     }
 }
 window.renderContractPage = renderContractPage;
@@ -4374,8 +4375,16 @@ function toggleDoneContractGroup() {
 window.toggleDoneContractGroup = toggleDoneContractGroup;
 
 function selectContract(name) {
+    if (currentContractSelected === name || !studioContractRows.has(name)) return;
     currentContractSelected = name;
-    renderContractPage();
+    for (const button of document.querySelectorAll('#contract-list [data-contract-name]')) {
+        const selected = button.dataset.contractName === name;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    }
+    const detail = document.getElementById('contract-detail');
+    detail.scrollTop = 0;
+    renderContractDetail(name, studioContractRows.get(name));
 }
 window.selectContract = selectContract;
 
@@ -4400,14 +4409,14 @@ async function toggleContractCompleted(name) {
 }
 window.toggleContractCompleted = toggleContractCompleted;
 
-function renderContractDetail(name) {
+function renderContractDetail(name, preparedRows) {
     const contracts = getContracts();
     const info = contracts[name] || {};
     const discount = info.discount ?? 100;
     const isDone = !!info.completed;
     const hasDiscount = discount < 100;
     const curColor = contractColorFor(name).fg;
-    const rows = getContractRows(name);
+    const rows = preparedRows || getContractRows(name);
     const sum = summarizeContractRows(rows);
     const arg = contractJsArg(name);
     const $ = (n) => '$ ' + Math.round(n).toLocaleString();
@@ -4430,14 +4439,17 @@ function renderContractDetail(name) {
 
     // 右邊的大價格面板：大字是總共要收的含稅；下面把「案子本身／追加費用／合計／折扣少收」分開列
     const hasAddon = sum.addon !== 0;
-    let pricePanel = `
-        <div class="ct-price-panel">
-            <div class="ct-price-label">合計含稅${hasAddon ? '（含追加費用）' : ''}${hasDiscount ? `・案子打 ${formatDiscountLabel(discount)}` : ''}</div>
-            <div class="ct-price-big">${$(sum.afterGross)}</div>
-            <div class="ct-price-net">未稅 ${$(sum.after)}</div>`;
+    const received = rows.reduce((total, row) => total + contractNum(row.d[8]) + contractNum(row.d[12]), 0);
+    const totals = `
+        <div class="ct-totals">
+            <div><span>合約總額（含稅）</span><strong>${$(sum.afterGross)}</strong><small>未稅 ${$(sum.after)}</small></div>
+            <div><span>已收款</span><strong>${$(received)}</strong></div>
+            <div class="${sum.unpaid > 0 ? 'ct-unpaid' : ''}"><span>待收款</span><strong>${$(sum.unpaid)}</strong></div>
+        </div>`;
+    let pricePanel = '';
     if (hasDiscount || hasAddon) {
         pricePanel += `
-            <table class="ct-compare">
+            <details class="ct-price-breakdown"><summary>查看折扣與追加明細</summary><table class="ct-compare">
                 <thead><tr><th></th><th>未稅</th><th>含稅</th></tr></thead>
                 <tbody>
                     ${hasDiscount ? `<tr class="is-before"><td>案子原價</td><td>${$(sum.baseOrig)}</td><td>${$(sum.baseOrigGross)}</td></tr>` : ''}
@@ -4446,15 +4458,11 @@ function renderContractDetail(name) {
                     <tr class="is-after"><td>合計</td><td>${$(sum.after)}</td><td>${$(sum.afterGross)}</td></tr>
                     ${hasDiscount ? `<tr class="is-diff"><td>折扣少收</td><td>－${$(sum.baseOrig - sum.base).slice(2)}</td><td>－${$(sum.baseOrigGross - sum.baseGross).slice(2)}</td></tr>` : ''}
                 </tbody>
-            </table>`;
+            </table></details>`;
     }
-    pricePanel += `
-            <div class="ct-collect ${sum.allPaid ? 'is-paid' : ''}">${rows.length === 0 ? '還沒有案子' : (sum.unpaid > 0 ? `尚未收齊：還有 ${$(sum.unpaid)}` : '✓ 款項都收齊了')}</div>
-        </div>`;
-
     let html = `
         ${isDone ? `<div class="ct-done-banner"><span>✓ 這份合約已收款完成${info.completedAt ? '（' + info.completedAt + '）' : ''}，已收進左邊的「已收款完成」區</span><button onclick="toggleContractCompleted('${arg}')">重新開啟</button></div>` : ''}
-        <div class="ct-head ${isDone ? 'is-done' : ''}" style="--cc:${curColor};">
+        <div class="ct-head ct-workbench-head ${isDone ? 'is-done' : ''}" style="--cc:${curColor};">
             <div class="ct-head-left">
                 <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
                     <div style="display:flex; align-items:center; gap:12px; min-width:0;">
@@ -4471,10 +4479,11 @@ function renderContractDetail(name) {
                     </div>
                 </div>
 
-                ${(!isDone && sum.allPaid) ? `<div class="ct-hint">這份合約的案子款項都收齊了，可以按「✓ 標記已收款完成」把它收起來。</div>` : ''}
-
+                ${totals}
                 ${isDone ? '' : `
-                <div class="contract-discount-box" style="margin-top:18px; padding-top:16px; border-top:1px solid ${curColor}20;">
+                <details class="ct-settings">
+                    <summary>折扣與外觀設定</summary>
+                <div class="contract-discount-box">
                     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                         <label for="contract-discount-input" style="font-size:12px; font-weight:800; color:var(--mid);">折扣</label>
                         <div class="contract-discount-field">
@@ -4494,14 +4503,15 @@ function renderContractDetail(name) {
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
                         ${CONTRACT_PALETTE_CHOICES.map(col => `<span onclick="changeContractColor('${arg}', '${col}')" style="width:22px; height:22px; border-radius:50%; background:${col}; cursor:pointer; display:inline-block; box-shadow:${col === curColor ? `0 0 0 2.5px #fff, 0 0 0 4.5px ${col}` : 'none'};"></span>`).join('')}
                     </div>
-                </div>`}
+                </div>
+                </details>`}
+                ${pricePanel}
             </div>
-            ${pricePanel}
         </div>
 
         ${rows.length ? `<div class="ct-bill-bar">
             <div class="ct-bill-info" id="ct-bill-info"></div>
-            <button class="st-btn st-btn-primary" id="ct-bill-btn" onclick="ctSendToBilling()">匯到請款系統 →</button>
+            <button class="st-btn st-btn-primary" id="ct-bill-btn" onclick="ctSendToBilling()">開啟請款 →</button>
         </div>` : ''}
         <div class="ct-table-wrap ${isDone ? 'is-done' : ''}">
         <table class="ct-table">
@@ -4574,12 +4584,14 @@ function ctUpdateSelUI() {
     const rows = window._ctRowsCache || [];
     if (!sel) return;
     let n = 0, net = 0, gross = 0, addon = 0;
-    rows.forEach(x => {
-        const on = sel.keys.has(`${x.year}_${x.row}`);
-        if (on) { n++; net += x.after; gross += x.afterGross; addon += x.addon; }
-        const tr = document.querySelector(`#contract-detail tr.ct-row[data-key="${x.year}_${x.row}"]`);
-        if (tr) { tr.classList.toggle('is-on', on); tr.querySelector('.ct-cb').checked = on; }
-    });
+    for (const x of rows) {
+        if (sel.keys.has(`${x.year}_${x.row}`)) { n++; net += x.after; gross += x.afterGross; addon += x.addon; }
+    }
+    for (const row of document.querySelectorAll('#contract-detail tr.ct-row')) {
+        const on = sel.keys.has(row.dataset.key);
+        row.classList.toggle('is-on', on);
+        row.querySelector('.ct-cb').checked = on;
+    }
     const all = document.getElementById('ct-sel-all');
     if (all) { all.checked = rows.length > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length; }
     const info = document.getElementById('ct-bill-info');

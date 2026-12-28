@@ -2,21 +2,20 @@
             <div class="white-card qt-page">
                 <div class="qt-toolbar">
                     <div class="qt-toolbar-left">
-                        <h2>📃 報價單</h2>
+                        <h2>報價工作台</h2>
                         <span id="qt-status-chip" class="qt-status-chip">新報價單</span>
                     </div>
                     <div class="qt-toolbar-right">
                         <button class="qt-btn ghost" onclick="newQuotation()">＋ 新報價單</button>
                         <div style="position:relative;">
-                            <button class="qt-btn ghost" onclick="toggleQuoteImportMenu(event)">📂 匯入舊報價單</button>
+                            <button class="qt-btn ghost" onclick="toggleQuoteImportMenu(event)">歷史報價</button>
                             <div id="quote-import-menu">
-                                <input type="text" id="quote-import-search" autocomplete="off" oninput="renderQuoteImportMenu()">
+                                <input type="text" id="quote-import-search" placeholder="搜尋案名、客戶或單號" aria-label="搜尋歷史報價" autocomplete="off" oninput="renderQuoteImportMenu()">
                                 <div id="quote-import-list"></div>
                             </div>
                         </div>
-                        <button class="qt-btn ghost" onclick="saveQuotationAsNew()" title="複製目前內容，存成另一份新的報價單">📄 另存新份</button>
-                        <button class="qt-btn ghost" onclick="manualSaveQuotation()">💾 儲存</button>
-                        <button class="qt-btn gold" onclick="downloadQuotationPDF(this)">📥 匯出 PDF</button>
+                        <button class="qt-btn ghost" onclick="saveQuotationAsNew()" title="複製目前內容，存成另一份新的報價單">另存新份</button>
+                        <button class="qt-btn ghost" onclick="manualSaveQuotation()">儲存</button>
                     </div>
                 </div>
 
@@ -24,16 +23,21 @@
                     <div class="qt-editor">
                         <section class="qe-block">
                             <div class="qe-head"><h3>基本資料</h3></div>
-                            <div class="qe-basic">
+                            <div class="qe-basic qe-primary-fields">
                                 <div class="qt-field qe-wide"><label for="qt-title">案件標題</label><input type="text" id="qt-title" class="qt-input qe-title" oninput="onQtFormChange()"></div>
-                                <div class="qt-field qe-wide"><label for="qt-subtitle">副標</label><input type="text" id="qt-subtitle" class="qt-input" oninput="onQtFormChange()"></div>
                                 <div class="qt-field"><label for="qt-client">客戶名稱</label><input type="text" id="qt-client" list="qt-client-list" class="qt-input" autocomplete="off" oninput="onQtFormChange()"><datalist id="qt-client-list"></datalist></div>
+                            </div>
+                            <details class="qe-quote-metadata">
+                                <summary>報價單號、日期與其他資料</summary>
+                                <div class="qe-basic qe-secondary-fields">
+                                <div class="qt-field qe-wide"><label for="qt-subtitle">副標</label><input type="text" id="qt-subtitle" class="qt-input" oninput="onQtFormChange()"></div>
                                 <div class="qt-field"><label for="qt-validity">報價效期</label><input type="text" id="qt-validity" class="qt-input" oninput="onQtFormChange()"></div>
                                 <div class="qt-field"><label for="qt-window">案件窗口</label><input type="text" id="qt-window" class="qt-input" oninput="onQtFormChange()"></div>
                                 <div class="qt-field"><label for="qt-days">製作天數</label><input type="text" id="qt-days" class="qt-input" oninput="onQtFormChange()"></div>
                                 <div class="qt-field"><label for="qt-no">報價單號</label><div class="qt-inline"><input type="text" id="qt-no" class="qt-input" oninput="onQtFormChange()"><button class="qt-icon-btn" onclick="regenerateQuoteNo()" title="依報價日期重新產生單號">↻</button></div></div>
                                 <div class="qt-field"><label for="qt-date">報價日期</label><input type="date" id="qt-date" class="qt-input" onchange="onQtFormChange()"></div>
                             </div>
+                            </details>
                         </section>
 
                         <section class="qe-block">
@@ -42,10 +46,10 @@
                             <div id="qt-items-list"></div>
                         </section>
 
-                        <div class="qe-bottom">
-                            <section class="qe-block qe-terms">
+                        <details class="qe-block qe-terms">
+                                <summary>合作與交付說明</summary>
                                 <div class="qe-head">
-                                    <h3>合作與交付說明</h3>
+                                    
                                     <div class="qt-inline">
                                         <button class="qt-mini-btn" onclick="applyDefaultTermsClick()">套用預設條款</button>
                                         <button class="qt-mini-btn" onclick="saveDefaultTerms()">存成預設條款</button>
@@ -58,9 +62,10 @@
                                     <div class="qt-field"><label for="qt-term-payment">付款方式</label><textarea id="qt-term-payment" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
                                     <div class="qt-field qe-span-all"><label for="qt-term-exclude">不含項目</label><textarea id="qt-term-exclude" class="qt-input qe-ta" rows="2" oninput="qeGrow(this); onQtFormChange()"></textarea></div>
                                 </div>
-                            </section>
-
-                            <section class="qe-block qe-amount">
+                            </details>
+                    </div>
+                    <aside class="qt-summary-rail" aria-label="報價金額與輸出">
+                        <section class="qe-block qe-amount">
                                 <div class="qe-head"><h3>金額</h3></div>
                                 <div class="qt-sum-row"><span>未稅小計</span><b>$ <span id="qt-subtotal">0</span></b></div>
                                 <label class="qt-sum-row" style="cursor:pointer;">
@@ -77,14 +82,22 @@
                                 <div id="qt-disc-tax-line" class="qt-sum-row" style="display:none;"><span>優惠後營業稅 5%</span><b>$ <span id="qt-disc-tax">0</span></b></div>
                                 <div class="qt-sum-total"><span id="qt-total-label">總價（含稅）</span><span>$ <span id="qt-total">0</span></span></div>
                             </section>
+                        <div class="qt-output-actions">
+                            <button type="button" class="qt-btn ghost" onclick="openStudioQuotePreview()">預覽 A4</button>
+                            <button type="button" class="qt-btn gold" onclick="downloadQuotationPDF(this)">匯出 PDF</button>
                         </div>
+                    </aside>
+                </div>
+                <dialog id="qt-preview-dialog" aria-labelledby="qt-preview-title">
+                    <div class="qt-dialog-toolbar">
+                        <h3 id="qt-preview-title">報價單預覽</h3>
+                        <span id="qt-preview-scale"></span>
+                        <form method="dialog"><button type="submit" class="qt-btn ghost">關閉</button></form>
                     </div>
-
                     <div class="qt-preview-pane" id="qt-preview-pane">
-                        <div class="qt-preview-head" id="qt-preview-head"><span id="qt-preview-scale"></span></div>
                         <div id="qt-preview-scaler"><div id="qt-preview-paper" class="qt-doc"></div></div>
                     </div>
-                </div>
+                </dialog>
 
                 <div id="qt-export-content" class="qt-doc" style="display:none;"></div>
             </div>
