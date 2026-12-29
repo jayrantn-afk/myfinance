@@ -17,6 +17,44 @@
         <div class="overview-card"><dt>急件</dt><dd id="overview-urgent">0</dd></div>
     </dl>
 
+    <section class="overview-card receivables" id="studio-receivables" tabindex="-1" aria-labelledby="receivables-title">
+        <div class="receivables-heading">
+            <h3 id="receivables-title">待收款</h3>
+            <input type="search" id="receivables-search" aria-label="搜尋待收款案件" placeholder="搜尋客戶、案名或編號">
+        </div>
+        <div class="receivables-tabs" role="group" aria-label="請款狀態">
+            <button type="button" data-receivable-tab="unbilled" aria-pressed="true">
+                <span>已交件未請款</span><strong id="receivables-unbilled-total"></strong><small id="receivables-unbilled-count"></small>
+            </button>
+            <button type="button" data-receivable-tab="billed" aria-pressed="false">
+                <span>已請款未收款</span><strong id="receivables-billed-total"></strong><small id="receivables-billed-count"></small>
+            </button>
+        </div>
+        <ul class="receivables-list" id="receivables-list"></ul>
+        <button type="button" class="overview-more" id="receivables-more" hidden>顯示更多</button>
+    </section>
+
+    <dialog class="receivables-dialog" id="receivables-receipt" aria-labelledby="receipt-title">
+        <form id="receivables-payment-form">
+            <header>
+                <h3 id="receipt-title">登記收款</h3>
+                <button type="button" class="receipt-close" id="receipt-close" aria-label="關閉">×</button>
+            </header>
+            <p id="receipt-case"></p>
+            <dl>
+                <div><dt>原已收款</dt><dd id="receipt-previous"></dd></div>
+                <div><dt>待收餘額</dt><dd id="receipt-due"></dd></div>
+            </dl>
+            <label for="receipt-amount">本次收款金額（NT$）</label>
+            <input type="number" id="receipt-amount" min="0.01" step="0.01" required inputmode="decimal">
+            <p id="receipt-error" role="alert" hidden></p>
+            <footer>
+                <button type="button" id="receipt-cancel">取消</button>
+                <button type="submit">儲存收款</button>
+            </footer>
+        </form>
+    </dialog>
+
     <div class="overview-content">
         <section class="overview-card overview-trend-card" aria-labelledby="overview-trend-title">
             <div class="overview-card-heading">

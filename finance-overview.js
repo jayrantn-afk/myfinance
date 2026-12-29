@@ -61,7 +61,7 @@
             }
             if (prior) matched.add(prior.docId);
             result.push({
-                row, id, client, name: name || id,
+                row, id, client, name: name || id, record,
                 date: dateKey(record[5], year) || dateKey(prior?.end) || dateKey(prior?.start),
                 done: record[24] ? record[24] === '完' : /已完成|已結案/.test(text(prior?.status)),
                 active: prior ? /製作中|審/.test(text(prior.status)) || record[24] === '製' : true,
@@ -170,6 +170,7 @@
         retry.hidden = archiveState !== 'error';
         renderOverviewChart();
         renderOverviewList();
+        renderReceivables();
     }
 
     function loadArchive() {
@@ -201,6 +202,184 @@
         input.focus({ preventScroll: true });
         setTimeout(() => target.classList.remove('row-flash'), 1600);
     }
+
+    const receivables = panel.querySelector('#studio-receivables');
+    const receivableList = panel.querySelector('#receivables-list');
+    const receivableSearch = panel.querySelector('#receivables-search');
+    const receivableMore = panel.querySelector('#receivables-more');
+    const paymentDialog = panel.querySelector('#receivables-receipt');
+    const paymentForm = paymentDialog.querySelector('form');
+    const receiptAmount = paymentDialog.querySelector('#receipt-amount');
+    const receiptError = paymentDialog.querySelector('#receipt-error');
+    const money = value => 'NT$ ' + number.format(value);
+    const receivableLimit = 5;
+    const receivableEmpty = {
+        unbilled: '目前沒有已交件且尚未請款的案件。',
+        billed: '目前沒有已請款但仍有餘額的案件。'
+    };
+    let receivableGroups = { unbilled: [], billed: [] };
+    let receivableTab = 'unbilled';
+    let receivableVisible = receivableLimit;
+    let paymentTarget = null;
+
+    function renderReceivables() {
+        receivableGroups = { unbilled: [], billed: [] };
+        for (const project of projects) {
+            if (!text(project.record?.[3])) continue;
+            const sentOn = project.record.receivable?.billedAt;
+            if (!sentOn && !project.done) continue;
+            const amounts = billingAmounts(project.record);
+            if (amounts.due <= 0) continue;
+            receivableGroups[sentOn ? 'billed' : 'unbilled'].push({ ...project, ...amounts, sentOn });
+        }
+        for (const [tab, entries] of Object.entries(receivableGroups)) {
+            entries.sort((first, second) => (second.sentOn || second.date).localeCompare(first.sentOn || first.date) || first.row - second.row);
+            receivables.querySelector('#receivables-' + tab + '-count').textContent = number.format(entries.length) + ' 筆';
+            receivables.querySelector('#receivables-' + tab + '-total').textContent = money(roundBillingAmount(entries.reduce((sum, entry) => sum + entry.due, 0)));
+        }
+        renderReceivableList();
+    }
+
+    function renderReceivableList() {
+        const term = receivableSearch.value.trim().toLowerCase();
+        const entries = receivableGroups[receivableTab].filter(entry => !term ||
+            [entry.name, entry.client, entry.id].some(value => value.toLowerCase().includes(term)));
+        const action = receivableTab === 'unbilled' ? '帶入請款' : '登記收款';
+        receivableList.replaceChildren(...entries.slice(0, receivableVisible).map(entry => {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'receivable-row';
+            button.dataset.receivableRow = entry.row;
+            button.innerHTML = '<span class="overview-project-details"><strong></strong><small></small></span><strong class="receivable-amount"></strong><span class="receivable-action"></span>';
+            button.querySelector('.overview-project-details strong').textContent = entry.name;
+            button.querySelector('small').textContent = [entry.client, entry.id, entry.sentOn ? entry.sentOn + ' 請款' : entry.date].filter(Boolean).join(' · ');
+            button.querySelector('.receivable-amount').textContent = money(entry.due);
+            button.lastElementChild.textContent = action + ' →';
+            item.append(button);
+            return item;
+        }));
+        if (!entries.length) {
+            const empty = document.createElement('li');
+            empty.className = 'overview-empty';
+            empty.textContent = term ? '沒有符合搜尋的案件。' : receivableEmpty[receivableTab];
+            receivableList.append(empty);
+        }
+        receivableMore.hidden = entries.length <= receivableVisible;
+        receivableMore.textContent = '顯示更多（共 ' + entries.length + ' 筆）';
+        for (const tab of receivables.querySelectorAll('[data-receivable-tab]')) {
+            tab.setAttribute('aria-pressed', String(tab.dataset.receivableTab === receivableTab));
+        }
+    }
+
+    async function openReceivable(entry) {
+        const record = readBillingCase(year, entry.row);
+        const amounts = billingAmounts(record);
+        if (billingCaseSignature(record) !== billingCaseSignature(entry.record) ||
+            amounts.due <= 0 || Boolean(record.receivable?.billedAt) !== (receivableTab === 'billed')) {
+            clearRowCache();
+            render();
+            qtToast('案件狀態已更新，請重新選取。');
+            return;
+        }
+        if (receivableTab === 'unbilled') {
+            const opened = await openBillingCases({
+                label: entry.id || entry.name, client: entry.client,
+                rows: [{ year, row: entry.row }], balanceOnly: true
+            });
+            if (opened) document.getElementById('inv-mark-billed').focus();
+            return;
+        }
+        paymentTarget = { year, row: entry.row, signature: billingCaseSignature(record), due: amounts.due, paid: amounts.paid };
+        paymentDialog.querySelector('#receipt-case').textContent = [entry.name, entry.client, entry.id].filter(Boolean).join(' · ');
+        paymentDialog.querySelector('#receipt-previous').textContent = money(amounts.paid);
+        paymentDialog.querySelector('#receipt-due').textContent = money(amounts.due);
+        receiptAmount.max = amounts.due;
+        receiptAmount.value = amounts.due;
+        receiptError.hidden = true;
+        paymentDialog.showModal();
+        receiptAmount.focus();
+        receiptAmount.select();
+    }
+
+    function registerReceipt(event) {
+        event.preventDefault();
+        if (!paymentTarget || !paymentDialog.open) return;
+        const { year: paymentYear, row, signature, due, paid } = paymentTarget;
+        const amount = receiptAmount.valueAsNumber;
+        const showError = message => {
+            receiptError.textContent = message;
+            receiptError.hidden = false;
+        };
+        try {
+            const record = readBillingCase(paymentYear, row);
+            const amounts = billingAmounts(record);
+            if (String(curY) !== paymentYear || billingCaseSignature(record) !== signature ||
+                !record.receivable?.billedAt || amounts.due !== due || amounts.paid !== paid) {
+                clearRowCache();
+                render();
+                showError('案件金額或狀態已更新，請關閉後重新選取。');
+                return;
+            }
+            if (!Number.isFinite(amount) || amount <= 0 || amount > amounts.due) {
+                showError('請輸入大於零、且不超過待收餘額的金額。');
+                return;
+            }
+            const next = { ...record, 12: String(roundBillingAmount(addonNum(record[12]) + amount)),
+                receivable: { ...record.receivable, lastReceivedAt: contractToday() } };
+            recalcRowValues(next);
+            next[13] = String(roundBillingAmount(addonNum(next[13])));
+            saveBillingCase(paymentYear, row, next);
+        } catch {
+            showError('收款未儲存，請確認瀏覽器儲存空間後再試。');
+            return;
+        }
+        paymentTarget = null;
+        paymentDialog.close();
+        initTable();
+        render();
+        (receivables.querySelector('[data-receivable-row="' + row + '"]') ||
+            receivables.querySelector('[data-receivable-tab][aria-pressed="true"]')).focus({ preventScroll: true });
+        qtToast(`已登記收款 ${money(amount)}`);
+    }
+
+    receivables.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const { receivableTab: tab, receivableRow: row } = button.dataset;
+        if (tab) {
+            receivableTab = tab;
+            receivableVisible = receivableLimit;
+            renderReceivableList();
+        }
+        if (row !== undefined) {
+            const entry = receivableGroups[receivableTab].find(item => String(item.row) === row);
+            if (entry) openReceivable(entry).catch(() => qtToast('讀取案件失敗，請稍後再試。'));
+        }
+    });
+    receivableSearch.addEventListener('input', () => {
+        receivableVisible = receivableLimit;
+        renderReceivableList();
+    });
+    receivableMore.addEventListener('click', () => {
+        receivableVisible += receivableLimit;
+        renderReceivableList();
+    });
+    paymentForm.addEventListener('submit', registerReceipt);
+    for (const id of ['receipt-close', 'receipt-cancel']) {
+        paymentDialog.querySelector('#' + id).addEventListener('click', () => paymentDialog.close());
+    }
+    paymentDialog.addEventListener('close', () => { if (!paymentDialog.open) paymentTarget = null; });
+    panel.parentElement.addEventListener('studio:pagechange', () => {
+        if (panel.hidden && paymentDialog.open) paymentDialog.close();
+    });
+    window.focusStudioReceivables = tab => {
+        receivableTab = tab;
+        receivableVisible = receivableLimit;
+        renderReceivableList();
+        receivables.scrollIntoView({ block: 'start' });
+        receivables.querySelector('[data-receivable-tab][aria-pressed="true"]').focus({ preventScroll: true });
+    };
 
     for (let index = 1; index <= 12; index++) monthSelect.add(new Option(index + ' 月', index));
     monthSelect.addEventListener('change', () => {

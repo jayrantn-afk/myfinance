@@ -231,9 +231,9 @@ function getRowData(i) {
 }
 let studioSettlementDirty = true;
 function setRowData(i, obj) {
+    localStorage.setItem(`d_${curY}_${i}`, JSON.stringify(obj));
     studioSettlementDirty = true;
     window.dCache[i] = obj;
-    localStorage.setItem(`d_${curY}_${i}`, JSON.stringify(obj));
 }
 function clearRowCache() {
     window.dCache = {};
@@ -354,7 +354,7 @@ function renderYearList() { const l=document.getElementById('yList'); l.innerHTM
 const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'overview-1';
+const studioAssetVersion = 'receivables-1';
 const studioHomeRoute = studioRoutes.indexOf('overview');
 let studioStarted = false;
 let studioSelected = studioHomeRoute;
@@ -2211,6 +2211,83 @@ window._billSource = null;
 function clearBillSource() { window._billSource = null; }
 window.clearBillSource = clearBillSource;
 
+function roundBillingAmount(amount) {
+    return Math.round((amount + Number.EPSILON) * 100) / 100;
+}
+
+function billingAmounts(record, parts = rowParts(record)) {
+    const gross = roundBillingAmount(parts.reduce((sum, part) => sum + part.total, 0));
+    const paid = roundBillingAmount(addonNum(record[8]) + addonNum(record[12]));
+    return { gross, paid, due: Math.max(0, roundBillingAmount(gross - paid)) };
+}
+
+function readBillingCase(year, row) {
+    return JSON.parse(localStorage.getItem(`d_${year}_${row}`)) || {};
+}
+
+function billingCaseSignature(record) {
+    return JSON.stringify([record[1], record[2], record[3], record[5]]);
+}
+
+function saveBillingCase(year, row, record) {
+    if (String(year) === String(curY)) setRowData(row, record);
+    else localStorage.setItem(`d_${year}_${row}`, JSON.stringify(record));
+}
+
+function openBillingCases(source) {
+    window._billSource = source;
+    studioBillingPending = true;
+    return switchSlide(3);
+}
+
+let billingResultEntries = [];
+
+function refreshBillingStatus() {
+    const button = document.getElementById('inv-mark-billed');
+    if (!button) return;
+    const selected = Array.from(document.querySelectorAll('#inv-list-wrapper .quote-cb:checked'));
+    button.disabled = !selected.some(checkbox => {
+        const record = billingResultEntries[Number(checkbox.dataset.billingEntry)]?.record;
+        return record && !record.receivable?.billedAt && billingAmounts(record).due > 0;
+    });
+}
+
+function markSelectedCasesBilled() {
+    if (!document.getElementById('inv-mark-billed')) return;
+    const discount = resolveDiscountPercent(document.getElementById('inv-discount-input').value);
+    if (discount !== 100) {
+        uiAlert('這張請款單有臨時折扣。請先在案件明細或合約更新成交金額，再標記已請款。');
+        return;
+    }
+    let count = 0;
+    try {
+        for (const checkbox of document.querySelectorAll('#inv-list-wrapper .quote-cb:checked')) {
+            const entry = billingResultEntries[Number(checkbox.dataset.billingEntry)];
+            if (!entry) continue;
+            const record = readBillingCase(entry.year, entry.row);
+            const amount = billingAmounts(record);
+            const displayed = billingAmounts(entry.record);
+            if (billingCaseSignature(record) !== billingCaseSignature(entry.record) ||
+                record.receivable?.billedAt || amount.due <= 0 ||
+                amount.gross !== displayed.gross || amount.paid !== displayed.paid) continue;
+            const next = { ...record, receivable: { ...record.receivable, billedAt: contractToday() } };
+            saveBillingCase(entry.year, entry.row, next);
+            entry.record = next;
+            const badge = checkbox.closest('.quote-data-row').querySelector('.bill-status-label');
+            badge.textContent = '已請款';
+            badge.hidden = false;
+            count++;
+        }
+    } catch {
+        uiAlert(`已標記 ${count} 筆。其餘案件儲存失敗，請檢查瀏覽器儲存空間後再試。`);
+        refreshBillingStatus();
+        return;
+    }
+    refreshBillingStatus();
+    if (count) qtToast(`已標記 ${count} 筆案件為已請款`);
+    else qtToast('案件資料已更新，請重新開啟請款清單。');
+}
+
 // V3.70 合約折扣在請款系統要看得到，而且有合約折扣的案子不能再打一次折
 function contractDiscInfo(d) {
     const pct = itemDiscountPercent(d);
@@ -2235,13 +2312,19 @@ function runQuoteSearch() {
         results = [];
         src.rows.forEach(({ year, row }) => {
             let d = {};
-            try { d = JSON.parse(localStorage.getItem(`d_${year}_${row}`)) || {}; } catch (e) {}
-            if (d[3]) results.push(d);
+            try { d = readBillingCase(year, row); } catch {}
+            if (d[3]) results.push({ year, row, record: d });
         });
-        document.getElementById('inv-cust-info').innerText = `合約：${src.label}`;
+        document.getElementById('inv-cust-info').innerText = src.balanceOnly
+            ? (src.client ? `客戶：${src.client}` : '單筆案件')
+            : `合約：${src.label}`;
         document.getElementById('inv-official-name').value = src.client ? resolveOfficialClientName(src.client) : '';
-        const srcDisc = results.map(contractDiscInfo).find(Boolean);
-        banner.innerHTML = `<span>📑 這張是從合約「<b>${qtEsc(src.label)}</b>」帶過來的 ${results.length} 件案子${srcDisc ? `，金額<b>已經是合約 ${srcDisc.label}</b>` : ''}</span><button onclick="clearBillSource(); runQuoteSearch();">改回一般搜尋</button>`;
+        const srcDisc = results.map(entry => contractDiscInfo(entry.record)).find(Boolean);
+        const sourceNote = src.balanceOnly
+            ? '<span>從待收款帶入，應付金額已扣除訂金與先前收款。</span>'
+            : `<span>📑 這張是從合約「<b>${qtEsc(src.label)}</b>」帶過來的 ${results.length} 件案子${srcDisc ? `，金額<b>已經是合約 ${srcDisc.label}</b>` : ''}</span>`;
+        const backButton = src.balanceOnly ? '<button type="button" onclick="returnToReceivables()">回待收款</button>' : '';
+        banner.innerHTML = sourceNote + `<div>${backButton}<button type="button" onclick="clearBillSource(); runQuoteSearch();">改回一般搜尋</button></div>`;
         banner.style.display = 'flex';
     } else {
         banner.style.display = 'none';
@@ -2253,11 +2336,12 @@ function runQuoteSearch() {
             for(let r=0; r<rowCount; r++){
                 let d = getRowData(r);
                 let matchC = terms.length === 0 || terms.some(t => (d[2]||"").toLowerCase().includes(t));
-                if (matchC && (!sm || sm==='00' || (d[0]||"").includes(`-${sm}`)) && d[3]) { results.push(d); }
+                if (matchC && (!sm || sm==='00' || (d[0]||"").includes(`-${sm}`)) && d[3]) results.push({ year: curY, row: r, record: d });
             }
         }
     }
 
+    billingResultEntries = results || [];
     if (!results) {
         emptyState.style.display = 'block';
         resultBody.style.display = 'none';
@@ -2266,8 +2350,9 @@ function runQuoteSearch() {
     emptyState.style.display = 'none';
     resultBody.style.display = 'flex';
 
-    invWrapper.innerHTML = results.map(d => {
+    invWrapper.innerHTML = results.map(({ record: d }, index) => {
         const parts = rowParts(d);
+        const paid = src?.balanceOnly ? billingAmounts(d, parts).paid : 0;
         const hasItems = parts[0].kind === 'item';
         const basePart = parts[0];
         const addons = hasItems ? parts : parts.slice(1);
@@ -2286,13 +2371,13 @@ function runQuoteSearch() {
                 <div style="width: 120px; text-align: right; font-weight: 800;">$ ${a.total.toLocaleString()}</div>
             </div>`).join('');
         return `
-        <div class="inv-item quote-data-row" style="border-bottom: 1px solid #E4E7EC; transition: 0.2s; background: #FFF;" data-pre="${preTax}" data-total="${totalAmt}" data-type="${qtEsc(d[4] || '')}" data-parts="${qtEsc(JSON.stringify(parts))}" data-cdisc="${cd ? cd.pct : ''}" data-cname="${cd ? qtEsc(cd.name) : ''}" data-corig="${cd ? cd.origBase : ''}" data-csaved="${cd ? cd.saved : ''}">
+        <div class="inv-item quote-data-row" style="border-bottom: 1px solid #E4E7EC; transition: 0.2s; background: #FFF;" data-pre="${preTax}" data-total="${totalAmt}" data-paid="${paid}" data-type="${qtEsc(d[4] || '')}" data-parts="${qtEsc(JSON.stringify(parts))}" data-cdisc="${cd ? cd.pct : ''}" data-cname="${cd ? qtEsc(cd.name) : ''}" data-corig="${cd ? cd.origBase : ''}" data-csaved="${cd ? cd.saved : ''}">
         <div style="display: flex; align-items: center; padding: 12px 20px;">
             <div class="quote-cb-wrap" style="width: 40px; text-align: center;">
-                <input type="checkbox" class="quote-cb" data-pre="${preTax}" data-amt="${totalAmt}" checked onchange="calcQuoteTotal(this)" style="width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; margin: auto;">
+                <input type="checkbox" class="quote-cb" data-billing-entry="${index}" data-pre="${preTax}" data-amt="${totalAmt}" checked onchange="calcQuoteTotal(this)" style="width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; margin: auto;">
             </div>
             <div class="inv-col-id" style="width: 80px; font-size: 13px; font-weight: 800; color: #475467; text-align: center;">${qtEsc(d[1]||'')}</div>
-            <div class="inv-col-info" style="flex: 1; font-size: 15px; font-weight: 800; color: #101828; padding-left: 10px;"><span class="inv-item-name-text">${qtEsc(d[3])}</span>${d[4] ? ` <span style="display:inline-block; margin-left:4px; padding:1px 8px; border-radius:20px; font-size:11px; font-weight:800; background:#FEF3C7; color:#92400E; vertical-align:middle;">${qtEsc(d[4])}</span>` : ''}${cdTag}${cdLine}</div>
+            <div class="inv-col-info" style="flex: 1; font-size: 15px; font-weight: 800; color: #101828; padding-left: 10px;"><span class="inv-item-name-text">${qtEsc(d[3])}</span>${d[4] ? ` <span style="display:inline-block; margin-left:4px; padding:1px 8px; border-radius:20px; font-size:11px; font-weight:800; background:#FEF3C7; color:#92400E; vertical-align:middle;">${qtEsc(d[4])}</span>` : ''} <span class="bill-status-label"${d.receivable?.billedAt ? '' : ' hidden'}>已請款</span>${cdTag}${cdLine}</div>
             <div style="width: 100px; text-align: right; font-size: 13px; font-weight: 600; color: #667085;">${hasItems ? '' : '$ ' + basePart.pre.toLocaleString()}</div>
             <div style="width: 80px; text-align: right; font-size: 13px; font-weight: 600; color: #667085;">${hasItems ? '' : '$ ' + taxAmt.toLocaleString()}</div>
             <div class="inv-col-total" style="width: 120px; text-align: right; font-size: 15px; font-weight: 900; color: var(--primary);">$ ${(hasItems ? totalAmt : basePart.total).toLocaleString()}</div>
@@ -2309,6 +2394,13 @@ function runQuoteSearch() {
     calcQuoteTotal();
 }
 window.runQuoteSearch = runQuoteSearch;
+
+function returnToReceivables() {
+    const tab = billingResultEntries[0]?.record.receivable?.billedAt ? 'billed' : 'unbilled';
+    switchSlide(studioHomeRoute).then(opened => {
+        if (opened) window.focusStudioReceivables(tab);
+    });
+}
 
 function renderQuoteVipChips() {
     let container = document.getElementById('quote-vip-chips');
@@ -2357,28 +2449,32 @@ function calcQuoteTotal(el = null) {
         }
     }
     
-    let totalPre = 0, totalAmt = 0;
+    let totalPre = 0, totalAmt = 0, totalReceived = 0;
+    const balanceOnly = Boolean(window._billSource?.balanceOnly);
     let lockedBy = [];
     document.querySelectorAll('.inv-item').forEach(item => {
         let cb = item.querySelector('.quote-cb');
         if (cb && cb.checked) {
             totalPre += parseFloat(item.getAttribute('data-pre')) || 0;
             totalAmt += parseFloat(item.getAttribute('data-total')) || 0; 
+            totalReceived += addonNum(item.dataset.paid);
             if (item.getAttribute('data-cdisc')) lockedBy.push(item.getAttribute('data-cname'));
         }
     });
     const lockEl = document.getElementById('inv-discount-locked');
     const toggleEl = document.getElementById('inv-discount-toggle');
     const panelEl = document.getElementById('inv-discount-panel');
-    window._billDiscLocked = lockedBy.length > 0;
+    window._billDiscLocked = balanceOnly || lockedBy.length > 0;
     if (window._billDiscLocked) {
         document.getElementById('inv-discount-input').value = '10';
         if (panelEl) panelEl.style.display = 'none';
         if (toggleEl) toggleEl.style.display = 'none';
-        if (lockEl) {
+        if (lockEl && lockedBy.length) {
             const names = [...new Set(lockedBy)];
             lockEl.innerHTML = `已含合約折扣（${names.map(qtEsc).join('、')}），不能再另外打折`;
             lockEl.style.display = 'block';
+        } else if (lockEl) {
+            lockEl.style.display = 'none';
         }
     } else {
         if (lockEl) lockEl.style.display = 'none';
@@ -2389,10 +2485,13 @@ function calcQuoteTotal(el = null) {
     let resolvedPercent = resolveDiscountPercent(discountVal);
     let discount = resolvedPercent / 100;
     
-    let finalAmt = Math.round(totalAmt * discount);
+    let finalAmt = balanceOnly ? Math.max(0, roundBillingAmount(totalAmt - totalReceived)) : Math.round(totalAmt * discount);
     
     let totalLabel = document.getElementById('inv-total-label');
-    if (totalLabel) totalLabel.innerText = (resolvedPercent !== 100) ? '折扣後應付總計 (含稅)' : '應付總計 (含稅)';
+    if (totalLabel) totalLabel.innerText = balanceOnly ? '本次應付餘額（含稅）' : (resolvedPercent !== 100) ? '折扣後應付總計 (含稅)' : '應付總計 (含稅)';
+    const receivedLine = document.getElementById('inv-received-line');
+    receivedLine.hidden = !balanceOnly || !totalReceived;
+    receivedLine.textContent = '已收款 − NT$ ' + totalReceived.toLocaleString();
     
     document.getElementById('inv-total-pre').innerText = `$ ${totalPre.toLocaleString()}`;
     if(document.getElementById('inv-total-orig')) document.getElementById('inv-total-orig').innerText = `$ ${totalAmt.toLocaleString()}`;
@@ -2412,6 +2511,7 @@ function calcQuoteTotal(el = null) {
     if (footLine) footLine.style.display = hasDisc ? 'block' : 'none';
     let footVal = document.getElementById('inv-footer-disc-pre');
     if (footVal) footVal.innerText = `$ ${discPre.toLocaleString()}`;
+    refreshBillingStatus();
 }
 window.calcQuoteTotal = calcQuoteTotal; 
 
@@ -2429,6 +2529,7 @@ async function downloadPDF() {
     let originalText = btn.innerHTML;
 
     let items = [];
+    const balanceOnly = Boolean(window._billSource?.balanceOnly);
     document.querySelectorAll('.inv-item').forEach(item => {
         let cb = item.querySelector('.quote-cb');
         if (!cb || !cb.checked) return;
@@ -2441,7 +2542,7 @@ async function downloadPDF() {
         try { parts = JSON.parse(item.getAttribute('data-parts') || '[]'); } catch (e) {}
         const cdisc = item.getAttribute('data-cdisc');
         const cinfo = cdisc ? { label: formatDiscountLabel(parseFloat(cdisc)), orig: parseFloat(item.getAttribute('data-corig')) || 0, saved: parseFloat(item.getAttribute('data-csaved')) || 0 } : null;
-        items.push({ id: idEl ? idEl.innerText : '', name: nameEl ? nameEl.innerText : '', type, pre, tax: total - pre, total, parts, cinfo });
+        items.push({ id: idEl ? idEl.innerText : '', name: nameEl ? nameEl.innerText : '', type, pre, tax: total - pre, total, parts, cinfo, paid: addonNum(item.dataset.paid) });
     });
     if (items.length === 0) { uiAlert("目前沒有勾選任何項目可以匯出。"); return; }
 
@@ -2480,7 +2581,8 @@ async function downloadPDF() {
         });
         tb.innerHTML += rowsHtml;
     });
-    let finalTotal = Math.round(totalOrig * discount);
+    const totalReceived = items.reduce((sum, item) => sum + item.paid, 0);
+    let finalTotal = balanceOnly ? Math.max(0, roundBillingAmount(totalOrig - totalReceived)) : Math.round(totalOrig * discount);
 
     let sc = document.getElementById('qC').value.trim(), sm = document.getElementById('qM').value.trim();
     let today = new Date();
@@ -2489,7 +2591,7 @@ async function downloadPDF() {
 
     document.getElementById('quote-export-no').innerText = docNo;
     document.getElementById('quote-export-date').innerText = dateStr;
-    document.getElementById('quote-export-client').innerText = document.getElementById('inv-official-name').value.trim() || (window._billSource ? window._billSource.label : '') || resolveOfficialClientName(sc) || (sm ? sm + '月份' : '');
+    document.getElementById('quote-export-client').innerText = document.getElementById('inv-official-name').value.trim() || (window._billSource && !balanceOnly ? window._billSource.label : '') || resolveOfficialClientName(sc) || (sm ? sm + '月份' : '');
 
     let paymentTerms = document.getElementById('inv-payment-terms').value.trim();
     let termsCell = document.getElementById('quote-export-terms-cell');
@@ -2517,6 +2619,10 @@ async function downloadPDF() {
     document.getElementById('quote-export-disc-tax-line').style.display = hasRealDiscount ? 'block' : 'none';
     document.getElementById('quote-export-disc-pre').innerText = `$ ${discPreTotal.toLocaleString()}`;
     document.getElementById('quote-export-disc-tax').innerText = `$ ${(finalTotal - discPreTotal).toLocaleString()}`;
+    const exportReceived = document.getElementById('quote-export-received');
+    exportReceived.hidden = !balanceOnly || !totalReceived;
+    exportReceived.textContent = '已收款：− $ ' + totalReceived.toLocaleString();
+    document.getElementById('quote-export-total-label').textContent = balanceOnly ? '本次應付餘額（含稅）' : '應付總額（含稅）';
     document.getElementById('quote-export-total').innerText = `$ ${finalTotal.toLocaleString()}`;
 
     btn.innerHTML = "⏳ 正在處理...";
@@ -2903,6 +3009,7 @@ function duplicateProjectRow(r) {
     delete copy[19];
     delete copy[21];
     delete copy[22];
+    delete copy.receivable;
     if (Array.isArray(copy[28])) for (const item of copy[28]) {
         if (!item) continue;
         item.pp = 0;
@@ -4625,9 +4732,7 @@ async function ctSendToBilling() {
     if (rows.length === 0) return;
     const firstClient = (rows[0].d[2] || '').trim();
     const sameClient = rows.every(x => (x.d[2] || '').trim() === firstClient);
-    window._billSource = { label: sel.name, client: sameClient ? firstClient : '', rows: rows.map(x => ({ year: x.year, row: x.row })) };
-    studioBillingPending = true;
-    await switchSlide(3);
+    await openBillingCases({ label: sel.name, client: sameClient ? firstClient : '', rows: rows.map(x => ({ year: x.year, row: x.row })) });
 }
 Object.assign(window, { ctUpdateSelUI, ctToggleRow, ctToggleAll, ctSendToBilling });
 
