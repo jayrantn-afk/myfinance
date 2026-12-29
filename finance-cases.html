@@ -2,7 +2,7 @@
             <div class="white-card">
                 <div class="month-nav-wrapper">
                     <div class="month-nav" style="justify-content: space-between; display: flex;">
-                        <div style="display: flex; gap: 8px; overflow-x: auto;">
+                        <div class="case-month-buttons" style="display: flex; gap: 8px; overflow-x: auto;">
                             <button class="month-btn active" onclick="setMonthFilter('all', this)">全部月份</button>
                             <button class="month-btn" onclick="setMonthFilter('01', this)">1月</button>
                             <button class="month-btn" onclick="setMonthFilter('02', this)">2月</button>
@@ -19,7 +19,7 @@
                         </div>
                         <button id="sortByClientBtn" class="month-btn" onclick="sortRowsByClient()" title="把整年的案子依客戶名稱重新排好" style="flex-shrink:0;">依客戶排列</button>
                         <button id="toggleAmountsBtn" class="month-btn" onclick="toggleAmountColumns()" title="收合/展開公司及老闆金額欄" style="flex-shrink:0;"><i class="fas fa-eye-slash"></i> 分潤金額</button>
-                        <div style="display:flex; align-items:center; gap:12px; flex-shrink:0; padding:0 6px; font-size:11px; font-weight:700; color:var(--light);">
+                        <div class="case-status-legend" style="display:flex; align-items:center; gap:12px; flex-shrink:0; padding:0 6px; font-size:11px; font-weight:700; color:var(--light);">
                             <span style="display:flex; align-items:center; gap:4px;"><span style="width:10px;height:10px;border-radius:50%;background:#10B981;display:inline-block;"></span>完成</span>
                             <span style="display:flex; align-items:center; gap:4px;"><span style="width:10px;height:10px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>結清</span>
                             
@@ -27,12 +27,62 @@
                         </div>
                     </div>
                 </div>
+                <div class="case-mobile-toolbar">
+                    <button type="button" class="month-btn" id="case-view-switch" aria-controls="input-view case-list-compact">完整表格</button>
+                </div>
                 <div class="cases-load-progress" id="cases-load-progress" role="status" hidden>載入案件中…</div>
+                <div class="case-list-compact" id="case-list-compact" hidden>
+                    <ul id="case-compact-items" aria-label="案件清單"></ul>
+                    <button type="button" class="overview-more" id="case-compact-more" hidden>顯示更多</button>
+                </div>
                 <div class="table-scroll" id="input-view">
                     <table id="mainTable">
-                        <thead><tr><th style="width:25px"></th><th style="width:70px">年月</th><th style="width:45px">編號</th><th style="width:80px">客戶</th><th style="width:250px">案件名稱</th><th style="width:70px">類型</th><th hidden></th><th style="width:80px">交件日</th><th style="display:none;">付款</th><th style="width:45px">發票</th><th style="width:50px">訂金</th><th style="width:80px">未稅額</th><th style="width:70px">稅金</th><th style="width:80px">含稅總額</th><th style="display:none;">尾款</th><th style="display:none;">未收金額</th><th style="width:65px">公司%</th><th style="width:65px">老闆%</th><th style="display:none;"></th><th class="amt-col" style="width:80px">公司金額</th><th class="amt-col" style="width:80px">老闆金額</th><th style="display:none;"></th><th style="width:60px">備註</th><th style="display:none;"></th><th style="width:58px"></th></tr></thead>
+                        <thead><tr><th style="width:54px"></th><th style="width:70px">年月</th><th style="width:45px">編號</th><th style="width:80px">客戶</th><th style="width:250px">案件名稱</th><th style="width:70px">類型</th><th hidden></th><th style="width:80px">交件日</th><th style="display:none;">付款</th><th style="width:45px">發票</th><th style="width:50px">訂金</th><th style="width:80px">未稅額</th><th style="width:70px">稅金</th><th style="width:80px">含稅總額</th><th style="display:none;">尾款</th><th style="display:none;">未收金額</th><th style="width:65px">公司%</th><th style="width:65px">老闆%</th><th style="display:none;"></th><th class="amt-col" style="width:80px">公司金額</th><th class="amt-col" style="width:80px">老闆金額</th><th style="display:none;"></th><th style="width:60px">備註</th><th style="display:none;"></th><th style="width:58px"></th></tr></thead>
                         <tbody id="tb"></tbody>
                     </table>
                 </div>
             </div>
+            <dialog class="case-detail-drawer" id="case-detail-drawer" aria-labelledby="case-drawer-title">
+                <form id="case-drawer-form">
+                    <header class="case-drawer-header">
+                        <div>
+                            <p id="case-drawer-context"></p>
+                            <h2 id="case-drawer-title">案件明細</h2>
+                        </div>
+                        <button type="button" id="case-drawer-close" aria-label="關閉案件明細">×</button>
+                    </header>
+                    <div class="case-drawer-body">
+                        <button type="button" id="case-drawer-contract" hidden></button>
+                        <section class="case-drawer-section" aria-labelledby="case-delivery-heading">
+                            <h3 id="case-delivery-heading">交件與製作</h3>
+                            <label for="case-drawer-date">交件日</label>
+                            <input type="date" id="case-drawer-date">
+                            <label for="case-drawer-status">製作狀態</label>
+                            <select id="case-drawer-status">
+                                <option value="製">製作中</option>
+                                <option value="完">已完成</option>
+                            </select>
+                        </section>
+                        <section class="case-drawer-section" aria-labelledby="case-payment-heading">
+                            <h3 id="case-payment-heading">收款</h3>
+                            <dl class="case-drawer-amounts">
+                                <div><dt>已收</dt><dd id="case-drawer-paid"></dd></div>
+                                <div><dt>待收</dt><dd id="case-drawer-due"></dd></div>
+                            </dl>
+                            <div id="case-drawer-receipt">
+                                <label for="case-drawer-payment">本次收款（NT$）</label>
+                                <div class="case-drawer-payment-row">
+                                    <input type="number" id="case-drawer-payment" inputmode="decimal" min="0.01" step="0.01" placeholder="輸入實收金額">
+                                    <button type="button" id="case-drawer-fill">填入餘額</button>
+                                </div>
+                            </div>
+                        </section>
+                        <p id="case-drawer-error" role="alert" hidden></p>
+                    </div>
+                    <footer class="case-drawer-footer">
+                        <button type="button" id="case-drawer-cancel">取消</button>
+                        <button type="submit">儲存變更</button>
+                    </footer>
+                </form>
+            </dialog>
         </div>

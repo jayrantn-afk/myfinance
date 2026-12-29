@@ -88,6 +88,7 @@
     for (const button of document.querySelectorAll('[data-studio-add]')) {
         button.addEventListener('click', async () => {
             if (!await switchSlide(0)) return;
+            await window.showStudioCaseTable?.();
             const search = document.getElementById('fK');
             search.value = '';
             if (activeVipFilter) toggleVipFilter(activeVipFilter);

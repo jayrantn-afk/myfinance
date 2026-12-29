@@ -194,6 +194,10 @@
         document.getElementById('fK').value = '';
         setMonthFilter('all', document.querySelector('[data-studio-panel="cases"] .month-btn'));
         filterTable(0, true);
+        if (window.useCompactStudioCases?.()) {
+            window.openStudioCaseDrawer(row);
+            return;
+        }
         const target = document.getElementById('r' + row);
         const input = document.getElementById('r' + row + 'c3');
         if (!target || !input) return;
@@ -224,13 +228,30 @@
 
     function renderReceivables() {
         receivableGroups = { unbilled: [], billed: [] };
+        const groupedContracts = new Map();
         for (const project of projects) {
             if (!text(project.record?.[3])) continue;
             const sentOn = project.record.receivable?.billedAt;
             if (!sentOn && !project.done) continue;
             const amounts = billingAmounts(project.record);
             if (amounts.due <= 0) continue;
-            receivableGroups[sentOn ? 'billed' : 'unbilled'].push({ ...project, ...amounts, sentOn });
+            const contract = text(project.record[25]);
+            const entry = { ...project, ...amounts, sentOn, contract };
+            if (sentOn) {
+                receivableGroups.billed.push(entry);
+            } else if (!contract) {
+                receivableGroups.unbilled.push(entry);
+            } else {
+                let group = groupedContracts.get(contract);
+                if (!group) {
+                    group = { name: contract, row: project.row, date: project.date, due: 0, members: [] };
+                    groupedContracts.set(contract, group);
+                    receivableGroups.unbilled.push(group);
+                }
+                group.members.push(entry);
+                group.due = roundBillingAmount(group.due + amounts.due);
+                if (project.date > group.date) group.date = project.date;
+            }
         }
         for (const [tab, entries] of Object.entries(receivableGroups)) {
             entries.sort((first, second) => (second.sentOn || second.date).localeCompare(first.sentOn || first.date) || first.row - second.row);
@@ -242,20 +263,25 @@
 
     function renderReceivableList() {
         const term = receivableSearch.value.trim().toLowerCase();
-        const entries = receivableGroups[receivableTab].filter(entry => !term ||
-            [entry.name, entry.client, entry.id].some(value => value.toLowerCase().includes(term)));
+        const matches = entry => [entry.name, entry.client, entry.id, entry.contract].some(value => text(value).toLowerCase().includes(term));
+        const entries = receivableGroups[receivableTab].filter(entry => !term || matches(entry) || entry.members?.some(matches));
         const action = receivableTab === 'unbilled' ? '帶入請款' : '登記收款';
         receivableList.replaceChildren(...entries.slice(0, receivableVisible).map(entry => {
             const item = document.createElement('li');
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'receivable-row';
-            button.dataset.receivableRow = entry.row;
+            const isGroup = Boolean(entry.members);
+            if (isGroup) button.dataset.receivableContract = entry.name;
+            else button.dataset.receivableRow = entry.row;
             button.innerHTML = '<span class="overview-project-details"><strong></strong><small></small></span><strong class="receivable-amount"></strong><span class="receivable-action"></span>';
             button.querySelector('.overview-project-details strong').textContent = entry.name;
-            button.querySelector('small').textContent = [entry.client, entry.id, entry.sentOn ? entry.sentOn + ' 請款' : entry.date].filter(Boolean).join(' · ');
+            const clientNames = isGroup ? [...new Set(entry.members.map(member => member.client).filter(Boolean))] : [];
+            button.querySelector('small').textContent = isGroup
+                ? ['合約', entry.members.length + ' 筆案件', ...clientNames].join(' · ')
+                : [entry.client, entry.id, entry.contract, entry.sentOn ? entry.sentOn + ' 請款' : entry.date].filter(Boolean).join(' · ');
             button.querySelector('.receivable-amount').textContent = money(entry.due);
-            button.lastElementChild.textContent = action + ' →';
+            button.lastElementChild.textContent = (isGroup ? '整批請款' : action) + ' →';
             item.append(button);
             return item;
         }));
@@ -285,7 +311,8 @@
         if (receivableTab === 'unbilled') {
             const opened = await openBillingCases({
                 label: entry.id || entry.name, client: entry.client,
-                rows: [{ year, row: entry.row }], balanceOnly: true
+                rows: [{ year, row: entry.row, signature: billingCaseSignature(record) }],
+                balanceOnly: true, fromReceivables: true
             });
             if (opened) document.getElementById('inv-mark-billed').focus();
             return;
@@ -300,6 +327,19 @@
         paymentDialog.showModal();
         receiptAmount.focus();
         receiptAmount.select();
+    }
+
+    async function openGroupedReceivable(group) {
+        const cases = group.members.map(entry => ({ year, row: entry.row, entry, record: readBillingCase(year, entry.row) }));
+        if (cases.some(({ entry, record }) => billingCaseSignature(record) !== billingCaseSignature(entry.record) ||
+            record[24] !== entry.record[24] ||
+            record.receivable?.billedAt || billingAmounts(record).due <= 0)) {
+            clearRowCache();
+            render();
+            qtToast('合約案件已更新，請重新選取。');
+            return;
+        }
+        if (await openContractBilling(group.name, cases, true)) document.getElementById('inv-mark-billed').focus();
     }
 
     function registerReceipt(event) {
@@ -325,11 +365,7 @@
                 showError('請輸入大於零、且不超過待收餘額的金額。');
                 return;
             }
-            const next = { ...record, 12: String(roundBillingAmount(addonNum(record[12]) + amount)),
-                receivable: { ...record.receivable, lastReceivedAt: contractToday() } };
-            recalcRowValues(next);
-            next[13] = String(roundBillingAmount(addonNum(next[13])));
-            saveBillingCase(paymentYear, row, next);
+            saveBillingCase(paymentYear, row, caseWithReceipt(record, amount));
         } catch {
             showError('收款未儲存，請確認瀏覽器儲存空間後再試。');
             return;
@@ -346,15 +382,19 @@
     receivables.addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;
-        const { receivableTab: tab, receivableRow: row } = button.dataset;
+        const { receivableTab: tab, receivableRow: row, receivableContract: contract } = button.dataset;
         if (tab) {
             receivableTab = tab;
             receivableVisible = receivableLimit;
             renderReceivableList();
         }
         if (row !== undefined) {
-            const entry = receivableGroups[receivableTab].find(item => String(item.row) === row);
+            const entry = receivableGroups[receivableTab].find(item => !item.members && String(item.row) === row);
             if (entry) openReceivable(entry).catch(() => qtToast('讀取案件失敗，請稍後再試。'));
+        }
+        if (contract !== undefined) {
+            const entry = receivableGroups.unbilled.find(item => item.members && item.name === contract);
+            if (entry) openGroupedReceivable(entry).catch(() => qtToast('讀取合約案件失敗，請稍後再試。'));
         }
     });
     receivableSearch.addEventListener('input', () => {

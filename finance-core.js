@@ -354,7 +354,7 @@ function renderYearList() { const l=document.getElementById('yList'); l.innerHTM
 const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'receivables-1';
+const studioAssetVersion = 'case-detail-1';
 const studioHomeRoute = studioRoutes.indexOf('overview');
 let studioStarted = false;
 let studioSelected = studioHomeRoute;
@@ -427,7 +427,13 @@ async function prepareStudioPdf() {
 }
 
 async function renderCasesPage() {
+    await studioAsset(`finance-case-detail.js?v=${studioAssetVersion}`);
     const body = document.getElementById('tb');
+    if (useCompactStudioCases()) {
+        renderVipBubbles();
+        filterTable(0);
+        return;
+    }
     if (initialCaseBuild || !body.firstElementChild || 'needsRefresh' in body.dataset) {
         await buildFirstCaseTable(body);
     } else filterTable(0);
@@ -518,7 +524,7 @@ async function switchSlide(idx, el, updateUrl = true) {
     status.hidden = Boolean(mounted);
     retry.hidden = true;
     message.textContent = '載入工作區中…';
-    const reusable = mounted && idx === 0 && !initialCaseBuild &&
+    const reusable = mounted && idx === 0 && !initialCaseBuild && !window.useCompactStudioCases?.() &&
         mounted.querySelector('#tb > tr') && !mounted.querySelector('#tb').hasAttribute('data-needs-refresh');
     if (reusable) {
         host.removeAttribute('aria-busy');
@@ -794,6 +800,8 @@ function setMonthFilter(month, button) {
     currentMonthFilter = month;
     document.querySelectorAll('.month-btn').forEach(item => item.classList.toggle('active', item === button));
     document.getElementById('input-view').scrollTop = 0;
+    const compact = document.getElementById('case-list-compact');
+    if (compact) compact.scrollTop = 0;
     filterTable(0, true);
 }
 
@@ -808,11 +816,26 @@ function toggleAmountColumns() {
 window.toggleAmountColumns = toggleAmountColumns;
 
 
+function caseMatchesFilters(record, client, terms) {
+    const month = String(record[0] || '').split('-')[1]?.replace(/\D/g, '').padStart(2, '0') || '';
+    if (currentMonthFilter !== 'all' && month && month !== currentMonthFilter) return false;
+    const name = String(record[2] || '');
+    if (client && !name.includes(client)) return false;
+    if (terms.length === 0) return true;
+    const fields = [record[1], record[3], name].map(value => String(value || '').toLowerCase());
+    return terms.some(term => fields.some(value => value.includes(term)));
+}
+
 function filterTable(delay = 250, pinFirstRows = false) {
     clearTimeout(window.filterTimer1);
     const body = document.getElementById('tb');
     if (!body || body.closest('.page-content').hidden) return;
     const render = () => {
+        if (window.useCompactStudioCases?.()) {
+            document.getElementById('simpleBatchBtn').style.display = 'none';
+            window.renderCompactStudioCases();
+            return;
+        }
         let sc = activeVipFilter, sk = document.getElementById('fK').value.trim().toLowerCase(), rowCount = parseInt(localStorage.getItem(`rowCount_${curY}`)) || 65;
         let isFiltering = (sc !== "") || (sk !== ""), emptyVisible = 0, visibleUnpaid = 0;
         let terms = sk ? sk.split(/[\s,，]+/) : [];
@@ -821,16 +844,10 @@ function filterTable(delay = 250, pinFirstRows = false) {
             let tr = document.getElementById(`r${r}`); if(!tr) continue;
             let d = getRowData(r);
             
-            let rawMonth = d[0] ? d[0].split('-')[1] : "";
-            let rowMonth = rawMonth ? rawMonth.replace(/\D/g, '').padStart(2, '0') : "";
-            
-            let matchC = (sc === "") || (d[2]||"").includes(sc);
-            let matchM = (currentMonthFilter === 'all') || (rowMonth === currentMonthFilter) || (rowMonth === "");
-            let matchK = terms.length === 0 || terms.some(term => (d[1]||"").toLowerCase().includes(term) || (d[3]||"").toLowerCase().includes(term) || (d[2]||"").toLowerCase().includes(term));
             let hasData = !!d[0] || !!d[1] || !!d[2] || !!d[3] || !!d[9];
             let unpaid = d[13] ? parseFloat(String(d[13]).replace(/,/g, '')) : 0;
             
-            const visible = hasData ? matchC && matchM && matchK : !isFiltering && emptyVisible < 10;
+            const visible = hasData ? caseMatchesFilters(d, sc, terms) : !isFiltering && emptyVisible < 10;
             if (visible && !hasData) emptyVisible++;
             if (visible && hasData && unpaid > 0) visibleUnpaid++;
             const display = visible ? '' : 'none';
@@ -2221,12 +2238,20 @@ function billingAmounts(record, parts = rowParts(record)) {
     return { gross, paid, due: Math.max(0, roundBillingAmount(gross - paid)) };
 }
 
+function caseWithReceipt(record, amount) {
+    const next = { ...record, 12: String(roundBillingAmount(addonNum(record[12]) + amount)),
+        receivable: { ...record.receivable, lastReceivedAt: contractToday() } };
+    recalcRowValues(next);
+    next[13] = String(roundBillingAmount(addonNum(next[13])));
+    return next;
+}
+
 function readBillingCase(year, row) {
     return JSON.parse(localStorage.getItem(`d_${year}_${row}`)) || {};
 }
 
 function billingCaseSignature(record) {
-    return JSON.stringify([record[1], record[2], record[3], record[5]]);
+    return JSON.stringify([record[1], record[2], record[3], record[5], record[25]]);
 }
 
 function saveBillingCase(year, row, record) {
@@ -2238,6 +2263,15 @@ function openBillingCases(source) {
     window._billSource = source;
     studioBillingPending = true;
     return switchSlide(3);
+}
+
+function openContractBilling(name, cases, fromReceivables = false) {
+    const client = String(cases[0]?.record[2] || '').trim();
+    const sameClient = cases.every(entry => String(entry.record[2] || '').trim() === client);
+    return openBillingCases({
+        label: name, client: sameClient ? client : '', contract: true, balanceOnly: true, fromReceivables,
+        rows: cases.map(({ year, row, record }) => ({ year, row, signature: billingCaseSignature(record) }))
+    });
 }
 
 let billingResultEntries = [];
@@ -2310,20 +2344,20 @@ function runQuoteSearch() {
     let results = null;
     if (src) {
         results = [];
-        src.rows.forEach(({ year, row }) => {
+        src.rows.forEach(({ year, row, signature }) => {
             let d = {};
             try { d = readBillingCase(year, row); } catch {}
-            if (d[3]) results.push({ year, row, record: d });
+            if (d[3] && (!signature || signature === billingCaseSignature(d))) results.push({ year, row, record: d });
         });
-        document.getElementById('inv-cust-info').innerText = src.balanceOnly
-            ? (src.client ? `客戶：${src.client}` : '單筆案件')
-            : `合約：${src.label}`;
+        document.getElementById('inv-cust-info').innerText = src.contract
+            ? `合約：${src.label}`
+            : (src.client ? `客戶：${src.client}` : '單筆案件');
         document.getElementById('inv-official-name').value = src.client ? resolveOfficialClientName(src.client) : '';
         const srcDisc = results.map(entry => contractDiscInfo(entry.record)).find(Boolean);
-        const sourceNote = src.balanceOnly
-            ? '<span>從待收款帶入，應付金額已扣除訂金與先前收款。</span>'
-            : `<span>📑 這張是從合約「<b>${qtEsc(src.label)}</b>」帶過來的 ${results.length} 件案子${srcDisc ? `，金額<b>已經是合約 ${srcDisc.label}</b>` : ''}</span>`;
-        const backButton = src.balanceOnly ? '<button type="button" onclick="returnToReceivables()">回待收款</button>' : '';
+        const sourceNote = src.contract
+            ? `<span>合約「<b>${qtEsc(src.label)}</b>」共帶入 ${results.length} 筆，應付金額已扣除已收款${srcDisc ? `，並已套用 ${srcDisc.label}` : ''}。</span>`
+            : '<span>從待收款帶入，應付金額已扣除訂金與先前收款。</span>';
+        const backButton = src.fromReceivables ? '<button type="button" onclick="returnToReceivables()">回待收款</button>' : '';
         banner.innerHTML = sourceNote + `<div>${backButton}<button type="button" onclick="clearBillSource(); runQuoteSearch();">改回一般搜尋</button></div>`;
         banner.style.display = 'flex';
     } else {
@@ -2396,7 +2430,7 @@ function runQuoteSearch() {
 window.runQuoteSearch = runQuoteSearch;
 
 function returnToReceivables() {
-    const tab = billingResultEntries[0]?.record.receivable?.billedAt ? 'billed' : 'unbilled';
+    const tab = billingResultEntries.some(entry => entry.record.receivable?.billedAt) ? 'billed' : 'unbilled';
     switchSlide(studioHomeRoute).then(opened => {
         if (opened) window.focusStudioReceivables(tab);
     });
@@ -2591,7 +2625,7 @@ async function downloadPDF() {
 
     document.getElementById('quote-export-no').innerText = docNo;
     document.getElementById('quote-export-date').innerText = dateStr;
-    document.getElementById('quote-export-client').innerText = document.getElementById('inv-official-name').value.trim() || (window._billSource && !balanceOnly ? window._billSource.label : '') || resolveOfficialClientName(sc) || (sm ? sm + '月份' : '');
+    document.getElementById('quote-export-client').innerText = document.getElementById('inv-official-name').value.trim() || (window._billSource?.contract ? window._billSource.label : '') || resolveOfficialClientName(sc) || (sm ? sm + '月份' : '');
 
     let paymentTerms = document.getElementById('inv-payment-terms').value.trim();
     let termsCell = document.getElementById('quote-export-terms-cell');
@@ -2706,6 +2740,10 @@ function initTable() {
     if (!body) return;
     body.dataset.needsRefresh = '';
     if (body.closest('.page-content').hidden || initialCaseBuild) return;
+    if (window.useCompactStudioCases?.()) {
+        filterTable(0);
+        return;
+    }
 
     const plan = caseRowPlan();
     body.replaceChildren();
@@ -2804,7 +2842,9 @@ let fStart = null, fCur = null, fCol = null;
 
 function buildCaseRowMarkup(r) {
     const saved = getRowData(r);
-    const cells = [`<td><div class="drag-handle" onmousedown="this.closest('tr').draggable=true" onmouseup="this.closest('tr').draggable=false" onmouseleave="this.closest('tr').draggable=false">⋮⋮</div></td>`];
+    const editable = saved[1] || saved[2] || saved[3] || saved[5] || saved[9];
+    const openLabel = qtEsc('開啟案件明細：' + (saved[3] || saved[1] || saved[2] || '案件'));
+    const cells = [`<td class="case-row-tools"><div class="drag-handle" onmousedown="this.closest('tr').draggable=true" onmouseup="this.closest('tr').draggable=false" onmouseleave="this.closest('tr').draggable=false">⋮⋮</div><button type="button" class="case-row-open" data-case-detail="${r}" aria-label="${openLabel}" title="開啟案件明細"${editable ? '' : ' hidden'}>›</button></td>`];
 
     for (let c = 0; c < 22; c++) {
         const value = saved[c] || '';
@@ -3905,6 +3945,8 @@ function calc(r, c, save=true) {
         let v = g(5).trim();
         if (v === "") {
             s(0, "");
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+            s(0, v.slice(0, 7));
         } else {
             let separator = v.includes('/') ? '/' : (v.includes('-') ? '-' : null);
             if (separator) {
@@ -3969,6 +4011,11 @@ function calc(r, c, save=true) {
     if(save) {
         let existingRow = getRowData(r);
         setRowData(r, {...existingRow, 0:g(0), 1:g(1), 2:g(2), 3:g(3), 4:g(4), 5:g(5), 6:g(6), 7:g(7), 8:g(8), 9:g(9), 10:g(10), 11:g(11), 12:g(12), 13:rem, 14:g(14), 15:g(15), 16:g(16), 17:g(17), 18:g(18), 19:g(19), 20:g(20), 24:g(24), 25:g(25), 26:g(26)});
+        const details = row?.querySelector('.case-row-open');
+        if (details) {
+            details.hidden = ![1, 2, 3, 5, 9].some(column => Boolean(g(column)));
+            details.setAttribute('aria-label', '開啟案件明細：' + (g(3) || g(1) || g(2) || '案件'));
+        }
         
         if(window.calcTimer1) clearTimeout(window.calcTimer1);
         const editedYear = curY;
@@ -4730,9 +4777,7 @@ async function ctSendToBilling() {
     const sel = window._ctSel;
     const rows = (window._ctRowsCache || []).filter(x => sel && sel.keys.has(`${x.year}_${x.row}`));
     if (rows.length === 0) return;
-    const firstClient = (rows[0].d[2] || '').trim();
-    const sameClient = rows.every(x => (x.d[2] || '').trim() === firstClient);
-    await openBillingCases({ label: sel.name, client: sameClient ? firstClient : '', rows: rows.map(x => ({ year: x.year, row: x.row })) });
+    await openContractBilling(sel.name, rows.map(({ year, row, d }) => ({ year, row, record: d })));
 }
 Object.assign(window, { ctUpdateSelUI, ctToggleRow, ctToggleAll, ctSendToBilling });
 
