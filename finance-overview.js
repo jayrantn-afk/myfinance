@@ -6,6 +6,7 @@
     const retry = panel.querySelector('#overview-retry');
     const more = panel.querySelector('#overview-more');
     const chart = panel.querySelector('#overview-chart');
+    renderYearList();
     const list = panel.querySelector('#overview-projects');
     const limit = 6;
     const emptyLabels = { upcoming: '目前沒有待交件的排程', overdue: '目前沒有逾期案件', urgent: '目前沒有急件' };

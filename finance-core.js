@@ -77,9 +77,6 @@ document.addEventListener('click', function(e) {
         if (sc) sc.classList.remove('open');
     }
     
-    if(!e.target.closest('.app-sidebar-brand') && !e.target.closest('#yMenu')) {
-        document.getElementById('yMenu').style.display='none';
-    }
     
     if (!e.target.closest('#invVipDropdown') && (!e.target.id || !e.target.id.includes('c2') || !e.target.id.startsWith('inv_r'))) {
         let dd = document.getElementById('invVipDropdown');
@@ -210,8 +207,10 @@ async function execMenuAction(action) {
     rightClickedElement = null;
 }
 
-let curY = localStorage.getItem('vB_Y') || '2026';
-let yArr = JSON.parse(localStorage.getItem('vB_List')) || ['2026'];
+const isStudioYear = year => /^[12]\d{3}$/.test(String(year));
+const urlYear = new URLSearchParams(location.search).get('year');
+let curY = isStudioYear(urlYear) ? urlYear : localStorage.getItem('vB_Y') || '2026';
+let yArr = (JSON.parse(localStorage.getItem('vB_List')) || ['2026']).map(String).filter(isStudioYear);
 let opts = JSON.parse(localStorage.getItem('vB_Opts')) || { 4: [], 6: [] };
 let vipClients = JSON.parse(localStorage.getItem('vB_VipClients')) || [];
 
@@ -333,28 +332,76 @@ function migrateRitaToYiminjia() {
     }
 }
 
-function changeYear(y) { 
-    curY=y; localStorage.setItem('vB_Y',y); 
+function studioYearOptions() {
+    const current = new Date().getFullYear();
+    return [...new Set([...yArr, curY, String(current), String(current + 1), String(Number(curY) + 1)])].filter(isStudioYear).sort();
+}
+
+function rememberStudioYear(year) {
+    if (yArr.includes(year)) return;
+    const years = [...new Set([...yArr, year])].sort();
+    localStorage.setItem('vB_List', JSON.stringify(years));
+    yArr = years;
+}
+
+function changeYear(value) {
+    const y = String(value);
+    if (!isStudioYear(y)) return;
+    rememberStudioYear(y);
+    curY = y;
+    localStorage.setItem('vB_Y', y);
+    const url = new URL(location.href);
+    if (url.searchParams.has('year')) {
+        url.searchParams.set('year', y);
+        history.replaceState(null, '', url);
+    }
     invPrefixes = JSON.parse(localStorage.getItem(`vB_InvPrefixes_${curY}`)) || {};
     clearRowCache();
     window.settleCheckedIdxs.clear();
     if (window.stState) { window.stState.clients.clear(); window.stState.month = 'all'; }
-    document.getElementById('yDisp').innerText=y; 
+    renderYearList();
     extraItems = JSON.parse(localStorage.getItem(`vB_ExtraItems_${curY}`)) || [];
     applyTheme(y);
-    initTable();
+    const cases = document.getElementById('tb');
+    if (cases) cases.dataset.needsRefresh = '';
     initInvoiceTable();
+    if (studioSelected === 3) {
+        clearBillSource();
+        studioBillingPending = true;
+    }
     if (studioStarted) switchSlide(studioSelected, null, false); 
 }
 
 function applyTheme(y) { const themes=['','theme-green','theme-blue','theme-red','theme-purple']; document.body.className=themes[parseInt(y)%themes.length]; }
-async function addNewYear() { let y=await uiPrompt("請輸入要新增的年份:", ""); if(y){ if(!yArr.includes(y)){yArr.push(y);yArr.sort();localStorage.setItem('vB_List',JSON.stringify(yArr));} changeYear(y); renderYearList(); } }
-function renderYearList() { const l=document.getElementById('yList'); l.innerHTML=''; yArr.forEach(y=>l.innerHTML+=`<div class="year-item" onclick="changeYear('${y}')">${y}</div>`); }
+async function addNewYear() {
+    const input = (await uiPrompt('請輸入四位數年度', String(Number(curY) + 1)))?.trim();
+    if (!input) return;
+    if (!isStudioYear(input)) {
+        await uiAlert('請輸入有效的四位數年度，例如 2027。');
+        return;
+    }
+    changeYear(input);
+}
+function renderYearList() {
+    const options = studioYearOptions();
+    for (const select of document.querySelectorAll('[data-studio-year]')) {
+        select.replaceChildren(...options.map(year => new Option(year + ' 年', year)), new Option('新增年度…', 'add'));
+        select.value = curY;
+    }
+}
+document.addEventListener('change', event => {
+    if (!event.target.matches('[data-studio-year]')) return;
+    const value = event.target.value;
+    if (value === 'add') {
+        event.target.value = curY;
+        addNewYear();
+    } else if (value !== curY) changeYear(value);
+});
 
 const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'case-detail-1';
+const studioAssetVersion = 'year-1';
 const studioHomeRoute = studioRoutes.indexOf('overview');
 let studioStarted = false;
 let studioSelected = studioHomeRoute;
@@ -5112,10 +5159,17 @@ window.manageVip = manageVip;
 window.runSettleSearch = runSettleSearch;
 window.deleteProjectRow = deleteProjectRow;
 
+// Restore years found in stored cases or invoices even if an older backup omitted the year list.
+const yearsInStorage = [];
+for (let index = 0; index < localStorage.length; index++) {
+    const year = /^(?:d|rowCount|inv|invCount)_([12]\d{3})(?:_|$)/.exec(localStorage.key(index))?.[1];
+    if (year) yearsInStorage.push(year);
+}
+for (const year of new Set([...yearsInStorage, curY])) rememberStudioYear(year);
+if (isStudioYear(urlYear)) localStorage.setItem('vB_Y', curY);
 migrateRitaToYiminjia();
 migrateContractOriginals();
 applyTheme(curY);
-document.getElementById('yDisp').textContent = curY;
 document.getElementById('appSidebar').classList.toggle('collapsed', localStorage.getItem('vB_SidebarCollapsed') === '1');
 renderYearList();
 

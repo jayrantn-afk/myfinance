@@ -880,3 +880,51 @@ button.overview-project:hover { border-color: #c7d4ff; background: #edf2ff; }
 @media (prefers-reduced-motion: reduce) {
     .case-detail-drawer[open] { animation: none; }
 }
+
+.studio-year-select {
+    min-height: 35px;
+    max-width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #dae3f5;
+    border-radius: 10px;
+    padding: 4px 7px;
+    background: #f3f6fc;
+    color: var(--studio-blue-deep);
+    font: 700 14px var(--studio-font);
+    cursor: pointer;
+}
+.app-sidebar .studio-year-select { flex: 1; }
+.studio-year-header, .studio-year-home, .app-sidebar.collapsed .studio-year-select { display: none; }
+.app-shell:has(.app-sidebar.collapsed) :is(.studio-year-header, .studio-year-home) { display: inline-block; }
+.case-mobile-toolbar { display: flex; justify-content: flex-end; gap: 6px; padding: 4px 10px 6px; }
+#case-view-switch { display: none; }
+.case-year-dialog {
+    box-sizing: border-box;
+    width: min(510px, calc(100% - 24px));
+    padding: 0;
+    border: 1px solid var(--studio-line);
+    border-radius: 18px;
+    background: #fff;
+    color: var(--studio-text);
+    box-shadow: var(--studio-float);
+}
+.case-year-dialog::backdrop { background: rgba(28, 37, 62, .36); }
+.case-year-dialog h2 { margin: 17px 16px 4px; font-size: 20px; }
+.case-year-dialog p { margin: 5px 16px 12px; font-size: 13px; color: var(--studio-muted); }
+.case-year-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 16px 10px; font-size: 13px; font-weight: 700; }
+.case-year-controls :is(input, select) { padding: 6px; min-height: 34px; border: 1px solid var(--studio-line); border-radius: 8px; font: inherit; }
+.case-year-controls input { min-width: 0; flex: 1; }
+.case-year-rows { display: grid; gap: 5px; max-height: min(46dvh, 320px); padding: 0 16px 12px; overflow-y: auto; }
+.case-year-rows label { display: flex; align-items: center; gap: 9px; padding: 7px; border-radius: 8px; background: #f4f6fa; cursor: pointer; }
+.case-year-rows label :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.case-year-rows label strong { font-size: 13px; }
+.case-year-rows label small { color: var(--studio-muted); }
+.case-year-rows input { accent-color: var(--studio-blue); }
+.case-year-dialog #case-year-error { color: var(--studio-danger); }
+.case-year-dialog footer button { border: 0; padding: 8px 11px; border-radius: 9px; background: #edf2ff; color: var(--studio-blue-deep); font: 700 13px var(--studio-font); cursor: pointer; }
+.case-year-dialog button[type="submit"] { background: var(--studio-blue-deep); color: #fff; }
+.case-year-dialog button:disabled { opacity: .48; cursor: default; }
+@media (max-width: 767px) {
+    .studio-year-header, .studio-year-home, #case-view-switch { display: inline-block; }
+    [data-studio="main"] .studio-heading .studio-year-header { margin-left: auto; }
+}

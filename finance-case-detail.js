@@ -20,6 +20,43 @@
     let blockCellClickUntil = 0;
     let selected;
 
+    function moveStudioCases(cases, sourceYear, targetYear) {
+        if (!isStudioYear(targetYear) || targetYear === sourceYear || !cases.length) throw new Error('請選擇不同的目的年度。');
+        const countKey = 'rowCount_' + targetYear;
+        const countBefore = localStorage.getItem(countKey);
+        const prefix = 'd_' + targetYear + '_';
+        let nextSlot = 0;
+        for (let index = 0; index < localStorage.length; index++) {
+            const key = localStorage.key(index);
+            if (key?.startsWith(prefix) && /^\d+$/.test(key.slice(prefix.length))) {
+                nextSlot = Math.max(nextSlot, Number(key.slice(prefix.length)) + 1);
+            }
+        }
+        const moves = cases.map(({ row, raw, record }, index) => {
+            const source = 'd_' + sourceYear + '_' + row;
+            if (raw === null || localStorage.getItem(source) !== raw) throw new Error('有案件剛被更新，請重新選取後再移動。');
+            return { source, raw, destination: prefix + (nextSlot + index), value: JSON.stringify(record) };
+        });
+        const written = [];
+        try {
+            for (const entry of moves) {
+                localStorage.setItem(entry.destination, entry.value);
+                written.push(entry.destination);
+            }
+            localStorage.setItem(countKey, Math.max(Number(countBefore) || 65, nextSlot + moves.length + 10));
+            rememberStudioYear(targetYear);
+        } catch {
+            for (const key of written) localStorage.removeItem(key);
+            if (countBefore === null) localStorage.removeItem(countKey);
+            else localStorage.setItem(countKey, countBefore);
+            throw new Error('搬移未完成，請確認瀏覽器儲存空間後再試。');
+        }
+        for (const entry of moves) localStorage.removeItem(entry.source);
+        clearRowCache();
+        clearBillSource();
+        window._ctSel = null;
+    }
+
     function deliveryInputValue(value, year) {
         const match = String(value || '').trim().match(/^(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})$/);
         if (!match) return '';
@@ -74,8 +111,10 @@
         const hasPayment = amountInput.value !== '';
         const payment = amountInput.valueAsNumber;
         let saved;
+        let destination;
         try {
-            const record = readBillingCase(year, row);
+            const raw = localStorage.getItem(`d_${year}_${row}`);
+            const record = JSON.parse(raw) || {};
             if (String(curY) !== year || billingCaseSignature(record) !== billingCaseSignature(original) ||
                 record[24] !== original[24] || record[0] !== original[0]) {
                 showError('案件已更新。請關閉側欄後重新開啟。');
@@ -96,15 +135,22 @@
             if (dateInput.value !== date) {
                 const value = dateInput.value;
                 saved[0] = value.slice(0, 7);
-                saved[5] = value.startsWith(year + '-') ? value.slice(5).split('-').map(Number).join('/') : value;
+                saved[5] = value ? value.slice(5).split('-').map(Number).join('/') : '';
+                if (value && value.slice(0, 4) !== year) destination = value.slice(0, 4);
             }
             if (statusInput.value !== status) saved[24] = statusInput.value;
-            if (hasPayment || saved[5] !== record[5] || saved[24] !== record[24]) setRowData(row, saved);
+            if (destination) moveStudioCases([{ row, raw, record: saved }], year, destination);
+            else if (hasPayment || saved[5] !== record[5] || saved[24] !== record[24]) setRowData(row, saved);
         } catch {
             showError('變更還沒儲存，請稍後再試。');
             return;
         }
         drawer.close();
+        if (destination) {
+            changeYear(destination);
+            qtToast('已儲存，案件已移到 ' + destination + ' 年');
+            return;
+        }
         if (document.getElementById('r' + row)) {
             for (const column of [0, 5, 12, 24]) {
                 document.getElementById(`r${row}c${column}`).value = saved[column] ?? (column === 24 ? '製' : '');
@@ -224,5 +270,102 @@
     mobile.addEventListener('change', () => {
         updatePresentation();
         if (!panel.hidden) renderCasesPage();
+    });
+
+    const transfer = panel.querySelector('#case-year-transfer');
+    const transferForm = transfer.querySelector('form');
+    const transferTarget = transfer.querySelector('#case-year-target');
+    const transferSearch = transfer.querySelector('#case-year-search');
+    const transferRows = transfer.querySelector('#case-year-rows');
+    const transferError = transfer.querySelector('#case-year-error');
+    const transferSubmit = transfer.querySelector('button[type="submit"]');
+    const checkedForTransfer = new Set();
+    let transferSource;
+    let transferCases = [];
+
+    function updateTransferSelection() {
+        transferSubmit.disabled = !checkedForTransfer.size;
+        transferSubmit.textContent = checkedForTransfer.size ? '移動 ' + checkedForTransfer.size + ' 筆案件' : '移動案件';
+    }
+
+    function renderTransferRows() {
+        const term = transferSearch.value.trim().toLowerCase();
+        const options = transferCases.filter(({ record }) => !term ||
+            [record[1], record[2], record[3]].some(value => String(value || '').toLowerCase().includes(term)));
+        transferRows.replaceChildren(...options.map(({ row, record }) => {
+            const label = document.createElement('label');
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = row;
+            checkbox.checked = checkedForTransfer.has(row);
+            const description = document.createElement('span');
+            const name = document.createElement('strong');
+            name.textContent = record[3] || record[1];
+            const meta = document.createElement('small');
+            meta.textContent = [record[2], record[1], record[5] || record[0]].filter(Boolean).join(' · ');
+            description.append(name, meta);
+            label.append(checkbox, description);
+            return label;
+        }));
+        if (!options.length) transferRows.textContent = '沒有符合條件的案件。';
+        updateTransferSelection();
+    }
+
+    panel.querySelector('#case-year-open').addEventListener('click', () => {
+        transferSource = String(curY);
+        checkedForTransfer.clear();
+        transferSearch.value = document.getElementById('fK').value.trim();
+        transferError.hidden = true;
+        const years = studioYearOptions().filter(year => year !== transferSource);
+        transferTarget.replaceChildren(...years.map(year => new Option(year + ' 年', year)));
+        transferTarget.value = String(Number(transferSource) + 1);
+        transfer.querySelector('#case-year-source').textContent = transferSource + ' 年' +
+            (currentMonthFilter === 'all' ? '・全部月份' : '・' + Number(currentMonthFilter) + ' 月');
+        const count = Number(localStorage.getItem('rowCount_' + curY)) || 65;
+        transferCases = [];
+        for (let row = 0; row < count; row++) {
+            const raw = localStorage.getItem(`d_${transferSource}_${row}`);
+            const record = JSON.parse(raw) || {};
+            if (!record[3] || !caseMatchesFilters(record, activeVipFilter, [])) continue;
+            if (currentMonthFilter !== 'all' && !record[0]?.endsWith('-' + currentMonthFilter)) continue;
+            transferCases.push({ row, raw, record });
+        }
+        renderTransferRows();
+        transfer.showModal();
+    });
+    transferRows.addEventListener('change', event => {
+        const input = event.target;
+        if (input.type !== 'checkbox') return;
+        if (input.checked) checkedForTransfer.add(Number(input.value));
+        else checkedForTransfer.delete(Number(input.value));
+        updateTransferSelection();
+    });
+    transferSearch.addEventListener('input', renderTransferRows);
+    transfer.querySelector('#case-year-cancel').addEventListener('click', () => transfer.close());
+    panel.parentElement.addEventListener('studio:pagechange', () => {
+        if (panel.hidden && transfer.open) transfer.close();
+    });
+    transferForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const target = transferTarget.value;
+        const cases = transferCases.filter(entry => checkedForTransfer.has(entry.row));
+        if (!transfer.open || transferSource !== String(curY) || !cases.length) return;
+        try {
+            const prepared = cases.map(({ row, raw, record }) => {
+                const existing = deliveryInputValue(record[5], transferSource);
+                const date = existing ? deliveryInputValue(target + existing.slice(4), target) : '';
+                if (record[5] && !date) throw new Error('有案件的交件日無法套用到 ' + target + ' 年，請先在案件側欄確認日期。');
+                return { row, raw, record: { ...record,
+                    0: date ? date.slice(0, 7) : String(record[0] || '').replace(/^\d{4}(?=-\d{2}$)/, target),
+                    5: date ? date.slice(5).split('-').map(Number).join('/') : '' } };
+            });
+            moveStudioCases(prepared, transferSource, target);
+            transfer.close();
+            changeYear(target);
+            qtToast('已將 ' + prepared.length + ' 筆案件移到 ' + target + ' 年');
+        } catch (error) {
+            transferError.textContent = error.message;
+            transferError.hidden = false;
+        }
     });
 })();

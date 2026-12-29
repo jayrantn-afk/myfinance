@@ -1023,9 +1023,9 @@
             .qt-btn, #qt-toast { transition: none; }
         }
     </style>
-    <link rel="stylesheet" href="studio-ui.css?v=case-detail-1">
+    <link rel="stylesheet" href="studio-ui.css?v=year-1">
 </head>
-<body data-studio="main" onclick="document.getElementById('yMenu').style.display='none'">
+<body data-studio="main">
 
 <script>
     window.calcTimer1 = null;
@@ -1246,10 +1246,7 @@
     <aside class="app-sidebar" id="appSidebar">
         <div class="studio-brand"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17V7m6 13V4m6 13V7m6 9V8"/></svg><span>杰冉影像工作室</span></div>
         <div class="app-sidebar-topbar">
-            <div class="app-sidebar-brand" onclick="event.stopPropagation(); document.getElementById('yMenu').style.display='block'">
-                <div class="app-sidebar-brand-title"><span id="yDisp">2026</span> 營收表</div>
-                <div id="yMenu" class="year-dropdown" style="top: 100%; left: 8px;"><div id="yList"></div><div class="year-item" style="color:var(--primary); border-top:1px solid rgba(0,0,0,0.05)" onclick="addNewYear()">+ 新增年度</div></div>
-            </div>
+            <select class="studio-year-select" data-studio-year aria-label="營收表年度"></select>
             <button type="button" class="app-sidebar-toggle" onclick="toggleSidebar()" title="收合／展開側邊欄" aria-label="收合／展開側邊欄"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/></svg></button>
         </div>
         <nav class="app-nav" aria-label="工作區">
@@ -1284,6 +1281,7 @@
     <div class="app-main">
     <header class="studio-heading">
         <h1 id="studio-page-title">首頁</h1>
+        <select class="studio-year-select studio-year-header" data-studio-year aria-label="營收表年度"></select>
 <div class="header-section">
     <div class="search-area">
         <div class="search-group" id="tableFilterGroup" style="display:none;">
@@ -1324,7 +1322,7 @@
 
     </div>
 </div>
-<script src="finance-core.js?v=case-detail-1"></script>
+<script src="finance-core.js?v=year-1"></script>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -1619,6 +1617,6 @@
     }
 
 </script>
-    <script src="studio-ui.js?v=case-detail-1"></script>
+    <script src="studio-ui.js?v=year-1"></script>
 </body>
 </html>

@@ -28,6 +28,7 @@
                     </div>
                 </div>
                 <div class="case-mobile-toolbar">
+                    <button type="button" class="month-btn" id="case-year-open">移至其他年度</button>
                     <button type="button" class="month-btn" id="case-view-switch" aria-controls="input-view case-list-compact">完整表格</button>
                 </div>
                 <div class="cases-load-progress" id="cases-load-progress" role="status" hidden>載入案件中…</div>
@@ -82,6 +83,22 @@
                     <footer class="case-drawer-footer">
                         <button type="button" id="case-drawer-cancel">取消</button>
                         <button type="submit">儲存變更</button>
+                    </footer>
+                </form>
+            </dialog>
+            <dialog class="case-year-dialog" id="case-year-transfer" aria-labelledby="case-year-heading">
+                <form>
+                    <h2 id="case-year-heading">移至其他年度</h2>
+                    <p id="case-year-source"></p>
+                    <div class="case-year-controls">
+                        <label for="case-year-target">移到 <select id="case-year-target"></select></label>
+                        <input type="search" id="case-year-search" aria-label="搜尋要搬移的案件" placeholder="搜尋客戶、案名或編號">
+                    </div>
+                    <div class="case-year-rows" id="case-year-rows" aria-label="選取案件"></div>
+                    <p id="case-year-error" role="alert" hidden></p>
+                    <footer class="case-drawer-footer">
+                        <button type="button" id="case-year-cancel">取消</button>
+                        <button type="submit" disabled>移動案件</button>
                     </footer>
                 </form>
             </dialog>
