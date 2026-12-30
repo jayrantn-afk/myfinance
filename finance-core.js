@@ -401,7 +401,7 @@ document.addEventListener('change', event => {
 const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'contract-ui-1';
+const studioAssetVersion = 'billing-defaults-1';
 const studioHomeRoute = studioRoutes.indexOf('overview');
 let studioStarted = false;
 let studioSelected = studioHomeRoute;
@@ -2285,6 +2285,14 @@ function billingAmounts(record, parts = rowParts(record)) {
     return { gross, paid, due: Math.max(0, roundBillingAmount(gross - paid)) };
 }
 
+function contractBillingReason(record, due) {
+    if (!String(record[3] || '').trim()) return '缺少案件名稱';
+    if (due <= 0) return '無待收餘額';
+    if (record.receivable?.billedAt) return '已請款';
+    if (record[24] === '完') return '';
+    return record[24] === '製' ? '尚未交件' : '交件狀態未確認';
+}
+
 function caseWithReceipt(record, amount) {
     const next = { ...record, 12: String(roundBillingAmount(addonNum(record[12]) + amount)),
         receivable: { ...record.receivable, lastReceivedAt: contractToday() } };
@@ -2312,16 +2320,26 @@ function openBillingCases(source) {
     return switchSlide(3);
 }
 
-function openContractBilling(name, cases, fromReceivables = false) {
-    const client = String(cases[0]?.record[2] || '').trim();
-    const sameClient = cases.every(entry => String(entry.record[2] || '').trim() === client);
+function openContractBilling(name, cases, { fromReceivables = false, manual = new Map() } = {}) {
     return openBillingCases({
-        label: name, client: sameClient ? client : '', contract: true, balanceOnly: true, fromReceivables,
-        rows: cases.map(({ year, row, record }) => ({ year, row, signature: billingCaseSignature(record) }))
+        label: name, contract: true, balanceOnly: true, fromReceivables,
+        rows: cases.map(({ year, row, record }) => ({
+            year, row, signature: billingCaseSignature(record), checked: manual.get(`${year}_${row}`)?.checked
+        }))
     });
 }
 
 let billingResultEntries = [];
+
+function setContractBillingClient(selected, fallback, initialize = false) {
+    const input = document.getElementById('inv-official-name');
+    if (!initialize && input.value !== input.dataset.autoContractClient) return;
+    const entries = selected.length ? selected : fallback;
+    const clients = new Set(entries.map(entry => String(entry.record[2] || '').trim()));
+    const client = clients.size === 1 ? clients.values().next().value : '';
+    input.value = client ? resolveOfficialClientName(client) : '';
+    input.dataset.autoContractClient = input.value;
+}
 
 function refreshBillingStatus() {
     const button = document.getElementById('inv-mark-billed');
@@ -2354,8 +2372,10 @@ function markSelectedCasesBilled() {
             const next = { ...record, receivable: { ...record.receivable, billedAt: contractToday() } };
             saveBillingCase(entry.year, entry.row, next);
             entry.record = next;
+            if (window._billSource?.fromReceivables) window._billSource.markedBilled = true;
             const badge = checkbox.closest('.quote-data-row').querySelector('.bill-status-label');
-            badge.textContent = '已請款';
+            if (window._billSource?.contract) entry.reason = contractBillingReason(next, amount.due);
+            badge.textContent = entry.reason || '已請款';
             badge.hidden = false;
             count++;
         }
@@ -2391,18 +2411,30 @@ function runQuoteSearch() {
     let results = null;
     if (src) {
         results = [];
-        src.rows.forEach(({ year, row, signature }) => {
+        src.rows.forEach(({ year, row, signature, checked }) => {
             let d = {};
             try { d = readBillingCase(year, row); } catch {}
-            if (d[3] && (!signature || signature === billingCaseSignature(d))) results.push({ year, row, record: d });
+            if (!d[3] || (src.contract && !String(d[3]).trim()) || (signature && signature !== billingCaseSignature(d))) return;
+            const entry = { year, row, record: d };
+            if (src.contract) {
+                entry.parts = rowParts(d);
+                entry.amounts = billingAmounts(d, entry.parts);
+                entry.reason = contractBillingReason(d, entry.amounts.due);
+                entry.checked = checked ?? !entry.reason;
+            }
+            results.push(entry);
         });
         document.getElementById('inv-cust-info').innerText = src.contract
             ? `合約：${src.label}`
             : (src.client ? `客戶：${src.client}` : '單筆案件');
-        document.getElementById('inv-official-name').value = src.client ? resolveOfficialClientName(src.client) : '';
+        if (src.contract) {
+            setContractBillingClient(results.filter(entry => entry.checked), results, true);
+        } else {
+            document.getElementById('inv-official-name').value = src.client ? resolveOfficialClientName(src.client) : '';
+        }
         const srcDisc = results.map(entry => contractDiscInfo(entry.record)).find(Boolean);
         const sourceNote = src.contract
-            ? `<span>合約「<b>${qtEsc(src.label)}</b>」共帶入 ${results.length} 筆，應付金額已扣除已收款${srcDisc ? `，並已套用 ${srcDisc.label}` : ''}。</span>`
+            ? `<span>合約「<b>${qtEsc(src.label)}</b>」共 ${results.length} 筆。預設勾選已交件、未請款且有餘額的案件，訂金或分期可手動勾選。${srcDisc ? `已套用 ${srcDisc.label}。` : ''}</span>`
             : '<span>從待收款帶入，應付金額已扣除訂金與先前收款。</span>';
         const backButton = src.fromReceivables ? '<button type="button" onclick="returnToReceivables()">回待收款</button>' : '';
         banner.innerHTML = sourceNote + `<div>${backButton}<button type="button" onclick="clearBillSource(); runQuoteSearch();">改回一般搜尋</button></div>`;
@@ -2431,9 +2463,14 @@ function runQuoteSearch() {
     emptyState.style.display = 'none';
     resultBody.style.display = 'flex';
 
-    invWrapper.innerHTML = results.map(({ record: d }, index) => {
-        const parts = rowParts(d);
-        const paid = src?.balanceOnly ? billingAmounts(d, parts).paid : 0;
+    invWrapper.innerHTML = results.map((entry, index) => {
+        const d = entry.record;
+        const parts = entry.parts || rowParts(d);
+        const amounts = src?.balanceOnly ? (entry.amounts || billingAmounts(d, parts)) : null;
+        const paid = amounts?.paid || 0;
+        const reason = src?.contract ? entry.reason : (d.receivable?.billedAt ? '已請款' : '');
+        const checked = !src?.contract || entry.checked;
+        const status = reason || (checked ? '' : '手動取消');
         const hasItems = parts[0].kind === 'item';
         const basePart = parts[0];
         const addons = hasItems ? parts : parts.slice(1);
@@ -2452,13 +2489,13 @@ function runQuoteSearch() {
                 <div style="width: 120px; text-align: right; font-weight: 800;">$ ${a.total.toLocaleString()}</div>
             </div>`).join('');
         return `
-        <div class="inv-item quote-data-row" style="border-bottom: 1px solid #E4E7EC; transition: 0.2s; background: #FFF;" data-pre="${preTax}" data-total="${totalAmt}" data-paid="${paid}" data-type="${qtEsc(d[4] || '')}" data-parts="${qtEsc(JSON.stringify(parts))}" data-cdisc="${cd ? cd.pct : ''}" data-cname="${cd ? qtEsc(cd.name) : ''}" data-corig="${cd ? cd.origBase : ''}" data-csaved="${cd ? cd.saved : ''}">
+        <div class="inv-item quote-data-row${src?.contract ? ' bill-contract-row' : ''}${checked ? '' : ' bill-not-selected'}" style="border-bottom: 1px solid #E4E7EC; transition: 0.2s; background: #FFF;" data-pre="${preTax}" data-total="${totalAmt}" data-paid="${paid}" data-type="${qtEsc(d[4] || '')}" data-parts="${qtEsc(JSON.stringify(parts))}" data-cdisc="${cd ? cd.pct : ''}" data-cname="${cd ? qtEsc(cd.name) : ''}" data-corig="${cd ? cd.origBase : ''}" data-csaved="${cd ? cd.saved : ''}">
         <div style="display: flex; align-items: center; padding: 12px 20px;">
             <div class="quote-cb-wrap" style="width: 40px; text-align: center;">
-                <input type="checkbox" class="quote-cb" data-billing-entry="${index}" data-pre="${preTax}" data-amt="${totalAmt}" checked onchange="calcQuoteTotal(this)" style="width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; margin: auto;">
+                <input type="checkbox" class="quote-cb" data-billing-entry="${index}" data-pre="${preTax}" data-amt="${totalAmt}" aria-label="選取 ${qtEsc(d[3])}"${src?.contract ? ` aria-describedby="bill-case-status-${index}"` : ''} ${checked ? 'checked' : ''} onchange="calcQuoteTotal(this)" style="width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; margin: auto;">
             </div>
             <div class="inv-col-id" style="width: 80px; font-size: 13px; font-weight: 800; color: #475467; text-align: center;">${qtEsc(d[1]||'')}</div>
-            <div class="inv-col-info" style="flex: 1; font-size: 15px; font-weight: 800; color: #101828; padding-left: 10px;"><span class="inv-item-name-text">${qtEsc(d[3])}</span>${d[4] ? ` <span style="display:inline-block; margin-left:4px; padding:1px 8px; border-radius:20px; font-size:11px; font-weight:800; background:#FEF3C7; color:#92400E; vertical-align:middle;">${qtEsc(d[4])}</span>` : ''} <span class="bill-status-label"${d.receivable?.billedAt ? '' : ' hidden'}>已請款</span>${cdTag}${cdLine}</div>
+            <div class="inv-col-info" style="flex: 1; font-size: 15px; font-weight: 800; color: #101828; padding-left: 10px;"><span class="inv-item-name-text">${qtEsc(d[3])}</span>${d[4] ? ` <span style="display:inline-block; margin-left:4px; padding:1px 8px; border-radius:20px; font-size:11px; font-weight:800; background:#FEF3C7; color:#92400E; vertical-align:middle;">${qtEsc(d[4])}</span>` : ''} <span class="bill-status-label" id="bill-case-status-${index}"${status ? '' : ' hidden'}>${status}</span>${cdTag}${cdLine}</div>
             <div style="width: 100px; text-align: right; font-size: 13px; font-weight: 600; color: #667085;">${hasItems ? '' : '$ ' + basePart.pre.toLocaleString()}</div>
             <div style="width: 80px; text-align: right; font-size: 13px; font-weight: 600; color: #667085;">${hasItems ? '' : '$ ' + taxAmt.toLocaleString()}</div>
             <div class="inv-col-total" style="width: 120px; text-align: right; font-size: 15px; font-weight: 900; color: var(--primary);">$ ${(hasItems ? totalAmt : basePart.total).toLocaleString()}</div>
@@ -2477,7 +2514,7 @@ function runQuoteSearch() {
 window.runQuoteSearch = runQuoteSearch;
 
 function returnToReceivables() {
-    const tab = billingResultEntries.some(entry => entry.record.receivable?.billedAt) ? 'billed' : 'unbilled';
+    const tab = window._billSource?.markedBilled ? 'billed' : 'unbilled';
     switchSlide(studioHomeRoute).then(opened => {
         if (opened) window.focusStudioReceivables(tab);
     });
@@ -2521,7 +2558,15 @@ function resolveDiscountPercent(inputVal) {
 function calcQuoteTotal(el = null) {
     if (el) {
         let item = el.closest('.inv-item');
-        if (el.checked) {
+        if (window._billSource?.contract) {
+            const badge = item.querySelector('.bill-status-label');
+            const entry = billingResultEntries[Number(el.dataset.billingEntry)];
+            entry.checked = el.checked;
+            badge.textContent = entry.reason || (el.checked ? '' : '手動取消');
+            badge.hidden = !badge.textContent;
+            item.classList.toggle('bill-not-selected', !el.checked);
+            setContractBillingClient(billingResultEntries.filter(result => result.checked), billingResultEntries);
+        } else if (el.checked) {
             item.style.opacity = '1';
             item.style.textDecoration = 'none';
         } else {
@@ -4495,7 +4540,8 @@ function collectContractRows(names) {
             const baseGross = afterGross - addonGross;
             const unpaid = Math.max(0, contractNum(d[13]));
             rows.push({ year, row: r, d, hasInv, base, baseOrig, baseOrigGross, baseGross, addon, addonGross, addonItems,
-                orig: baseOrig + addon, origGross: baseOrigGross + addonGross, after, afterGross, unpaid });
+                orig: baseOrig + addon, origGross: baseOrigGross + addonGross, after, afterGross, unpaid,
+                billingReason: contractBillingReason(d, billingAmounts(d, parts).due) });
         }
     });
     for (const rows of byName.values()) {
@@ -4649,14 +4695,20 @@ function renderContractDetail(name, preparedRows) {
     const arg = contractJsArg(name);
     const $ = (n) => '$ ' + Math.round(n).toLocaleString();
 
-    // 要匯到請款系統的勾選：換合約時重設，預設勾「還沒收齊」的案子（全部收齊就全勾）
     const keyOf = x => `${x.year}_${x.row}`;
     if (!window._ctSel || window._ctSel.name !== name) {
-        const anyUnpaid = rows.some(x => x.unpaid > 0);
-        window._ctSel = { name, keys: new Set(rows.filter(x => !anyUnpaid || x.unpaid > 0).map(keyOf)) };
+        window._ctSel = { name, keys: new Set(), manual: new Map() };
     }
-    const validKeys = new Set(rows.map(keyOf));
-    [...window._ctSel.keys].forEach(k => { if (!validKeys.has(k)) window._ctSel.keys.delete(k); });
+    const selection = window._ctSel;
+    const manual = new Map();
+    selection.keys.clear();
+    for (const row of rows) {
+        const key = keyOf(row);
+        const previous = selection.manual.get(key);
+        if (previous && previous.signature === billingCaseSignature(row.d)) manual.set(key, previous);
+        if (manual.get(key)?.checked ?? !row.billingReason) selection.keys.add(key);
+    }
+    selection.manual = manual;
     window._ctRowsCache = rows;
 
     const unitCount = rows.reduce((t, x) => t + (itemList(x.d).length || 1), 0);
@@ -4700,9 +4752,10 @@ function renderContractDetail(name, preparedRows) {
         const k = qtEsc(keyOf(x));
         const metadata = [x.d[1], x.d[2], x.year, x.hasInv ? '' : '免稅'].filter(Boolean).join(' · ');
         const addonLines = x.addonItems.map(a => `<div>${qtEsc(a.desc || '追加')} · $${a.pre.toLocaleString()}</div>`).join('');
+        const unnamed = !String(x.d[3] || '').trim();
         return `<tr class="ct-row" data-key="${k}" onclick="ctToggleRow(event, this.dataset.key)">
-            <td class="ct-check"><input type="checkbox" class="ct-cb" aria-label="選取 ${qtEsc(caseName(x))}" onchange="ctToggleRow(null, this.closest('tr').dataset.key)"></td>
-            <td class="ct-case"><strong>${qtEsc(caseName(x))}</strong><small>${qtEsc(metadata)}</small>${addonLines ? `<div class="ct-addon-lines">${addonLines}</div>` : ''}</td>
+            <td class="ct-check"><input type="checkbox" class="ct-cb" aria-label="選取 ${qtEsc(caseName(x))}" aria-describedby="ct-choice-${k}" ${unnamed ? 'disabled' : ''} onchange="ctToggleRow(null, this.closest('tr').dataset.key)"></td>
+            <td class="ct-case"><strong>${qtEsc(caseName(x))}</strong><small>${qtEsc(metadata)}</small><span class="ct-choice-reason" id="ct-choice-${k}" hidden></span>${addonLines ? `<div class="ct-addon-lines">${addonLines}</div>` : ''}</td>
             ${moneyCells(x)}
         </tr>`;
     }).join('');
@@ -4787,39 +4840,64 @@ function ctUpdateSelUI() {
     const rows = window._ctRowsCache || [];
     if (!sel) return;
     let n = 0, net = 0, gross = 0, addon = 0;
+    const byKey = new Map();
+    let selectable = 0;
     for (const x of rows) {
-        if (sel.keys.has(`${x.year}_${x.row}`)) { n++; net += x.after; gross += x.afterGross; addon += x.addon; }
+        const key = `${x.year}_${x.row}`;
+        byKey.set(key, x);
+        if (String(x.d[3] || '').trim()) selectable++;
+        if (sel.keys.has(key)) { n++; net += x.after; gross += x.afterGross; addon += x.addon; }
     }
     for (const row of document.querySelectorAll('#contract-detail tr.ct-row')) {
         const on = sel.keys.has(row.dataset.key);
         row.classList.toggle('is-on', on);
         row.querySelector('.ct-cb').checked = on;
+        const status = row.querySelector('.ct-choice-reason');
+        status.textContent = byKey.get(row.dataset.key).billingReason || (on ? '' : '手動取消');
+        status.hidden = !status.textContent;
     }
     const all = document.getElementById('ct-sel-all');
-    if (all) { all.checked = rows.length > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length; }
+    if (all) {
+        all.checked = selectable > 0 && n === selectable;
+        all.indeterminate = n > 0 && n < selectable;
+        all.disabled = selectable === 0;
+    }
     const info = document.getElementById('ct-bill-info');
     if (info) info.innerHTML = n
         ? `<strong>已選 ${n} 件</strong><span class="ct-bill-gross">含稅 <b>$ ${Math.round(gross).toLocaleString()}</b></span><small>未稅 $ ${Math.round(net).toLocaleString()}${addon ? ` · 含追加 $ ${Math.round(addon).toLocaleString()}` : ''}</small>`
-        : '<span>勾選要請款的案件</span>';
+        : '<span>尚未勾選案件，可手動選取要請款的案件</span>';
     const btn = document.getElementById('ct-bill-btn');
-    if (btn) btn.disabled = n === 0;
+    if (btn) btn.disabled = selectable === 0;
 }
+
+function ctSetCaseSelected(row, checked) {
+    if (!String(row.d[3] || '').trim()) return;
+    const key = `${row.year}_${row.row}`;
+    const selection = window._ctSel;
+    if (checked) selection.keys.add(key);
+    else selection.keys.delete(key);
+    if (checked === !row.billingReason) selection.manual.delete(key);
+    else selection.manual.set(key, { checked, signature: billingCaseSignature(row.d) });
+}
+
 function ctToggleRow(e, key) {
     if (e && e.target.closest('input, button, a')) return;
-    const keys = window._ctSel.keys;
-    if (keys.has(key)) keys.delete(key); else keys.add(key);
+    const row = (window._ctRowsCache || []).find(entry => `${entry.year}_${entry.row}` === key);
+    if (!row) return;
+    ctSetCaseSelected(row, !window._ctSel.keys.has(key));
     ctUpdateSelUI();
 }
 function ctToggleAll(on) {
-    const keys = window._ctSel.keys;
-    (window._ctRowsCache || []).forEach(x => { const k = `${x.year}_${x.row}`; on ? keys.add(k) : keys.delete(k); });
+    for (const row of window._ctRowsCache || []) ctSetCaseSelected(row, on);
     ctUpdateSelUI();
 }
 async function ctSendToBilling() {
     const sel = window._ctSel;
-    const rows = (window._ctRowsCache || []).filter(x => sel && sel.keys.has(`${x.year}_${x.row}`));
-    if (rows.length === 0) return;
-    await openContractBilling(sel.name, rows.map(({ year, row, d }) => ({ year, row, record: d })));
+    if (!sel) return;
+    const rows = (window._ctRowsCache || []).filter(x => String(x.d[3] || '').trim());
+    if (!rows.length) return;
+    const opened = await openContractBilling(sel.name, rows.map(({ year, row, d }) => ({ year, row, record: d })), { manual: sel.manual });
+    if (opened && window._ctSel === sel) window._ctSel = null;
 }
 Object.assign(window, { ctUpdateSelUI, ctToggleRow, ctToggleAll, ctSendToBilling });
 

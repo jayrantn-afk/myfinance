@@ -340,17 +340,24 @@
     let receivableTab = 'unbilled';
     let receivableVisible = receivableLimit;
     let paymentTarget = null;
+    let receivableContractCases = new Map();
 
     function renderReceivables() {
         receivableGroups = { unbilled: [], billed: [] };
+        receivableContractCases = new Map();
         const groupedContracts = new Map();
         for (const project of projects) {
             if (!text(project.record?.[3])) continue;
-            const sentOn = project.record.receivable?.billedAt;
-            if (!sentOn && !project.done) continue;
-            const amounts = billingAmounts(project.record);
-            if (amounts.due <= 0) continue;
-            const contract = text(project.record[25]);
+            const record = project.record;
+            const sentOn = record.receivable?.billedAt;
+            const contract = text(record[25]);
+            if (!sentOn && !project.done && !contract) continue;
+            if (contract) {
+                if (!receivableContractCases.has(contract)) receivableContractCases.set(contract, []);
+                receivableContractCases.get(contract).push({ year, row: project.row, record });
+            }
+            const amounts = billingAmounts(record);
+            if (amounts.due <= 0 || (contract && !sentOn && contractBillingReason(record, amounts.due))) continue;
             const entry = { ...project, ...amounts, sentOn, contract };
             if (sentOn) {
                 receivableGroups.billed.push(entry);
@@ -445,16 +452,20 @@
     }
 
     async function openGroupedReceivable(group) {
-        const cases = group.members.map(entry => ({ year, row: entry.row, entry, record: readBillingCase(year, entry.row) }));
-        if (cases.some(({ entry, record }) => billingCaseSignature(record) !== billingCaseSignature(entry.record) ||
-            record[24] !== entry.record[24] ||
-            record.receivable?.billedAt || billingAmounts(record).due <= 0)) {
+        const cases = receivableContractCases.get(group.name) || [];
+        const changed = group.members.some(entry => {
+            const record = readBillingCase(entry.caseYear, entry.row);
+            const amounts = billingAmounts(record);
+            return billingCaseSignature(record) !== billingCaseSignature(entry.record) ||
+                contractBillingReason(record, amounts.due) || amounts.due !== entry.due;
+        });
+        if (!cases.length || changed) {
             clearRowCache();
             render();
             qtToast('合約案件已更新，請重新選取。');
             return;
         }
-        if (await openContractBilling(group.name, cases, true)) document.getElementById('inv-mark-billed').focus();
+        if (await openContractBilling(group.name, cases, { fromReceivables: true })) document.getElementById('inv-mark-billed').focus();
     }
 
     function registerReceipt(event) {

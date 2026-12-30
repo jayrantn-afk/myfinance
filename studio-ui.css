@@ -549,6 +549,7 @@ body[data-studio="main"] {
 .ct-table .ct-case { text-align: start; overflow-wrap: anywhere; }
 .ct-case strong { font-size: 13px; }
 .ct-case small, .ct-addon-lines, .ct-row-payment small { display: block; margin-top: 2px; color: var(--ct-muted); font-size: 11px; }
+.ct-choice-reason { display: inline-block; margin-top: 3px; color: var(--ct-muted); font-size: 11px; }
 .ct-row-payment small { margin-top: 0; }
 .ct-row-payment :is(strong, .ct-paid) { font-size: 12px; }
 .ct-paid { color: var(--ct-muted); }
@@ -953,6 +954,9 @@ button.overview-project:hover { border-color: #c7d4ff; background: #edf2ff; }
 #inv-mark-billed { color: #116544; background: #eaf8f2; border-color: #bce6d3; }
 #inv-mark-billed:disabled { color: var(--studio-muted); background: #f3f5fa; border-color: var(--studio-line); cursor: default; }
 .bill-status-label { padding: 3px 7px; border-radius: var(--studio-chip); color: #116544; background: #eaf8f2; font-size: 11px; white-space: nowrap; }
+.bill-contract-row .bill-status-label { display: inline-block; color: var(--studio-muted); background: #eef2f6; }
+.bill-contract-row .bill-status-label[hidden] { display: none; }
+.bill-contract-row.bill-not-selected { background: #f8fafc !important; }
 .bill-received-line { margin-top: 6px; color: var(--studio-muted); font-size: 13px; white-space: nowrap; }
 .bill-source-banner div { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 560px) {
