@@ -6,6 +6,9 @@
     const retry = panel.querySelector('#overview-retry');
     const more = panel.querySelector('#overview-more');
     const chart = panel.querySelector('#overview-chart');
+    const deliveryList = panel.querySelector('#delivery-list');
+    const deliveryCount = panel.querySelector('#delivery-count');
+    const deliveryMore = panel.querySelector('#delivery-more');
     renderYearList();
     const list = panel.querySelector('#overview-projects');
     const limit = 6;
@@ -20,6 +23,9 @@
     let visibleCount = limit;
     let projects = [];
     let lists = {};
+    let deliveryEntries = [];
+    let showAllDeliveries = false;
+    let midnightRefresh;
 
     function dateKey(value, baseYear) {
         const match = text(value).match(/^(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})$/);
@@ -37,7 +43,7 @@
         return JSON.stringify([client, name, id.toLowerCase()]);
     }
 
-    function collectProjects() {
+    function indexArchive() {
         const byDocument = new Map();
         const byIdentity = new Map();
         for (const record of archive) {
@@ -45,42 +51,102 @@
             const key = identity(text(record.client), text(record.name), text(record.id));
             if (key && !byIdentity.has(key)) byIdentity.set(key, record);
         }
+        return { byDocument, byIdentity };
+    }
+
+    const archiveDone = record => /已交件|已完成|已結案/.test(text(record?.status));
+
+    function caseProject(record, row, caseYear, { byDocument, byIdentity }) {
+        const id = text(record[1]);
+        const client = text(record[2]);
+        const name = text(record[3]);
+        if (!id && !name) return null;
+        let prior = byDocument.get(text(record[23]));
+        if (!prior) {
+            const candidate = byIdentity.get(identity(client, name, id));
+            const date = candidate && (dateKey(candidate.end) || dateKey(candidate.start));
+            if (candidate && (!date || date.startsWith(caseYear + '-'))) prior = candidate;
+        }
+        const delivery = dateKey(record[5], caseYear) || dateKey(prior?.end);
+        return {
+            row, id, client, name: name || id, record, caseYear, delivery, archiveId: prior?.docId,
+            date: delivery || dateKey(prior?.start),
+            done: record[24] ? record[24] === '完' : archiveDone(prior),
+            active: prior ? /製作中|審/.test(text(prior.status)) || record[24] === '製' : true,
+            urgent: prior?.tag === 'Urgent' || /急件/.test(name + ' ' + text(record[20]))
+        };
+    }
+
+    function archiveProject(record) {
+        const delivery = dateKey(record.end);
+        return {
+            id: text(record.id), client: text(record.client), name: text(record.name) || text(record.id) || '未命名案件',
+            date: delivery || dateKey(record.start), delivery, done: archiveDone(record),
+            active: /製作中|審/.test(text(record.status)), urgent: record.tag === 'Urgent'
+        };
+    }
+
+    function collectProjects(archiveIndex, currentYear) {
         const matched = new Set();
         const result = [];
         const rowCount = Number(localStorage.getItem('rowCount_' + year)) || 65;
         for (let row = 0; row < rowCount; row++) {
-            const record = getRowData(row);
-            const id = text(record[1]);
-            const client = text(record[2]);
-            const name = text(record[3]);
-            if (!id && !name) continue;
-            let prior = byDocument.get(text(record[23]));
-            if (!prior) {
-                const candidate = byIdentity.get(identity(client, name, id));
-                const date = candidate && (dateKey(candidate.end) || dateKey(candidate.start));
-                if (candidate && (!date || date.startsWith(year + '-'))) prior = candidate;
-            }
-            if (prior) matched.add(prior.docId);
-            result.push({
-                row, id, client, name: name || id, record,
-                date: dateKey(record[5], year) || dateKey(prior?.end) || dateKey(prior?.start),
-                done: record[24] ? record[24] === '完' : /已完成|已結案/.test(text(prior?.status)),
-                active: prior ? /製作中|審/.test(text(prior.status)) || record[24] === '製' : true,
-                urgent: prior?.tag === 'Urgent' || /急件/.test(name + ' ' + text(record[20]))
-            });
+            const project = caseProject(getRowData(row), row, year, archiveIndex);
+            if (!project) continue;
+            if (project.archiveId) matched.add(project.archiveId);
+            result.push(project);
         }
         for (const record of archive) {
             if (matched.has(record.docId)) continue;
-            const date = dateKey(record.end) || dateKey(record.start);
-            if (date ? !date.startsWith(year + '-') : year !== String(new Date().getFullYear())) continue;
-            result.push({
-                id: text(record.id), client: text(record.client), name: text(record.name) || text(record.id) || '未命名案件',
-                date, done: /已完成|已結案/.test(text(record.status)),
-                active: /製作中|審/.test(text(record.status)),
-                urgent: record.tag === 'Urgent'
-            });
+            const project = archiveProject(record);
+            if (project.date ? project.date.startsWith(year + '-') : year === currentYear) result.push(project);
         }
         return result;
+    }
+
+    function localDateKey(date) {
+        return dateKey(`${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`);
+    }
+
+    function renderDeliveryReminders(today, todayKey, archiveIndex) {
+        const lastDay = localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 5));
+        const cases = projects.filter(project => project.caseYear);
+        for (let index = 0; index < localStorage.length; index++) {
+            const key = localStorage.key(index);
+            const match = key?.match(/^d_([12]\d{3})_(\d+)$/);
+            if (!match || match[1] === year) continue;
+            const [, caseYear, rowKey] = match;
+            const row = Number(rowKey);
+            let record;
+            try { record = readBillingCase(caseYear, row); }
+            catch { continue; }
+            const project = caseProject(record, row, caseYear, archiveIndex);
+            if (project) cases.push(project);
+        }
+        const matched = new Set(cases.map(project => project.archiveId));
+        for (const record of archive) {
+            if (!matched.has(record.docId)) cases.push(archiveProject(record));
+        }
+        // ISO date-only values are UTC here so daylight-saving changes do not affect the calendar-day difference.
+        const now = Date.parse(todayKey);
+        deliveryEntries = cases.filter(project => !project.done && project.delivery >= todayKey && project.delivery <= lastDay)
+            .sort((first, second) => first.delivery.localeCompare(second.delivery) || first.name.localeCompare(second.name, 'zh-TW'))
+            .map(project => ({ project, daysLeft: (Date.parse(project.delivery) - now) / 86400000 }));
+        deliveryCount.textContent = deliveryEntries.length ? `5 天內 · ${number.format(deliveryEntries.length)} 件` : '';
+        renderDeliveryList();
+    }
+
+    function renderDeliveryList() {
+        const shown = showAllDeliveries ? deliveryEntries : deliveryEntries.slice(0, limit);
+        const entries = shown.map(({ project, daysLeft }) => {
+            const label = daysLeft === 0 ? '今天交件' : daysLeft === 1 ? '明天交件' : `剩 ${daysLeft} 天`;
+            return projectItem(project, { label, daysLeft });
+        });
+        if (!entries.length) entries.push(emptyItem('未來 5 天內沒有待交件的案件。'));
+        deliveryList.replaceChildren(...entries);
+        deliveryMore.hidden = deliveryEntries.length <= limit;
+        deliveryMore.setAttribute('aria-expanded', String(showAllDeliveries));
+        deliveryMore.textContent = showAllDeliveries ? '收合預告' : `顯示全部 ${deliveryEntries.length} 件`;
     }
 
     function renderOverviewChart() {
@@ -112,30 +178,43 @@
         }
     }
 
+    function projectItem(project, countdown) {
+        const item = document.createElement('li');
+        const hasCase = project.row !== undefined;
+        const entry = document.createElement(hasCase ? 'button' : 'div');
+        entry.className = 'overview-project';
+        if (hasCase) {
+            entry.type = 'button';
+            entry.dataset.overviewRow = project.row;
+            if (countdown) entry.dataset.deliveryYear = project.caseYear;
+        }
+        entry.innerHTML = '<span class="overview-project-details"><strong></strong><small></small></span><span class="overview-project-date"></span>';
+        entry.querySelector('strong').textContent = project.name;
+        entry.querySelector('small').textContent = [project.client, project.id, hasCase ? '' : '舊管理表'].filter(Boolean).join(' · ');
+        const date = countdown ? project.delivery : project.date;
+        entry.lastElementChild.textContent = date ? date.slice(5).replace('-', '/') : '未排日期';
+        if (countdown) {
+            const badge = document.createElement('span');
+            badge.className = 'overview-delivery-badge';
+            badge.dataset.daysLeft = countdown.daysLeft;
+            badge.textContent = countdown.label;
+            entry.append(badge);
+        }
+        item.append(entry);
+        return item;
+    }
+
+    function emptyItem(label) {
+        const item = document.createElement('li');
+        item.className = 'overview-empty';
+        item.textContent = label;
+        return item;
+    }
+
     function renderOverviewList() {
         const entries = lists[listMode];
-        list.replaceChildren(...entries.slice(0, visibleCount).map(project => {
-            const item = document.createElement('li');
-            const hasCase = project.row !== undefined;
-            const entry = document.createElement(hasCase ? 'button' : 'div');
-            entry.className = 'overview-project';
-            if (hasCase) {
-                entry.type = 'button';
-                entry.dataset.overviewRow = project.row;
-            }
-            entry.innerHTML = '<span class="overview-project-details"><strong></strong><small></small></span><span class="overview-project-date"></span>';
-            entry.querySelector('strong').textContent = project.name;
-            entry.querySelector('small').textContent = [project.client, project.id, hasCase ? '' : '舊管理表'].filter(Boolean).join(' · ');
-            entry.lastElementChild.textContent = project.date ? project.date.slice(5).replace('-', '/') : '未排日期';
-            item.append(entry);
-            return item;
-        }));
-        if (!entries.length) {
-            const empty = document.createElement('li');
-            empty.className = 'overview-empty';
-            empty.textContent = emptyLabels[listMode];
-            list.append(empty);
-        }
+        list.replaceChildren(...entries.slice(0, visibleCount).map(project => projectItem(project)));
+        if (!entries.length) list.append(emptyItem(emptyLabels[listMode]));
         for (const button of panel.querySelectorAll('[data-overview-list]')) {
             button.setAttribute('aria-pressed', String(button.dataset.overviewList === listMode));
         }
@@ -148,11 +227,14 @@
         year = String(curY);
         const today = new Date();
         const currentMonth = today.getMonth() + 1;
-        const todayKey = dateKey(`${today.getFullYear()}-${currentMonth}-${today.getDate()}`);
-        const sameYear = year === String(today.getFullYear());
+        const todayKey = localDateKey(today);
+        const currentYear = String(today.getFullYear());
+        const sameYear = year === currentYear;
         if (year !== previousYear) month = sameYear ? currentMonth : 1;
         monthSelect.value = month;
-        projects = collectProjects();
+        const archiveIndex = indexArchive();
+        projects = collectProjects(archiveIndex, currentYear);
+        renderDeliveryReminders(today, todayKey, archiveIndex);
         const outstanding = projects.filter(project => !project.done).sort((first, second) => (first.date || '9999').localeCompare(second.date || '9999'));
         lists = {
             upcoming: outstanding.filter(project => project.date && project.date >= todayKey),
@@ -172,6 +254,9 @@
         renderOverviewChart();
         renderOverviewList();
         renderReceivables();
+        clearTimeout(midnightRefresh);
+        const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+        midnightRefresh = setTimeout(() => { if (!panel.hidden) render(); }, midnight - Date.now());
     }
 
     function loadArchive() {
@@ -188,9 +273,14 @@
         });
     }
 
-    async function openCase(row) {
-        const selectedYear = year;
+    async function openCase(row, deliveryYear) {
+        const selectedYear = deliveryYear || year;
+        if (selectedYear !== String(curY)) changeYear(selectedYear);
         if (!await switchSlide(0) || String(curY) !== selectedYear) return;
+        if (deliveryYear) {
+            window.openStudioCaseDrawer(Number(row));
+            return;
+        }
         if (activeVipFilter) toggleVipFilter(activeVipFilter);
         document.getElementById('fK').value = '';
         setMonthFilter('all', document.querySelector('[data-studio-panel="cases"] .month-btn'));
@@ -412,7 +502,10 @@
     }
     paymentDialog.addEventListener('close', () => { if (!paymentDialog.open) paymentTarget = null; });
     panel.parentElement.addEventListener('studio:pagechange', () => {
-        if (panel.hidden && paymentDialog.open) paymentDialog.close();
+        if (panel.hidden) {
+            clearTimeout(midnightRefresh);
+            if (paymentDialog.open) paymentDialog.close();
+        }
     });
     window.focusStudioReceivables = tab => {
         receivableTab = tab;
@@ -430,7 +523,7 @@
     panel.addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;
-        const { overviewRoute, overviewChart, overviewList, overviewRow } = button.dataset;
+        const { overviewRoute, overviewChart, overviewList, overviewRow, deliveryYear } = button.dataset;
         if (overviewRoute) switchSlide(Number(overviewRoute));
         if (overviewChart) {
             chartMode = overviewChart;
@@ -441,7 +534,11 @@
             visibleCount = limit;
             renderOverviewList();
         }
-        if (overviewRow !== undefined) openCase(overviewRow);
+        if (overviewRow !== undefined) openCase(overviewRow, deliveryYear);
+    });
+    deliveryMore.addEventListener('click', () => {
+        showAllDeliveries = !showAllDeliveries;
+        renderDeliveryList();
     });
     retry.addEventListener('click', loadArchive);
     more.addEventListener('click', () => {
