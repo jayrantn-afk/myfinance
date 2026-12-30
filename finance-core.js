@@ -401,7 +401,7 @@ document.addEventListener('change', event => {
 const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'deadlines-1';
+const studioAssetVersion = 'contract-ui-1';
 const studioHomeRoute = studioRoutes.indexOf('overview');
 let studioStarted = false;
 let studioSelected = studioHomeRoute;
@@ -4527,64 +4527,84 @@ function renderContractPage() {
 
     studioContractRows = collectContractRows(names);
     const active = names.filter(n => !contracts[n].completed);
-    if (!currentContractSelected || !contracts[currentContractSelected]) {
-        currentContractSelected = active[0] || null;
-    }
     const done = names.filter(n => contracts[n].completed);
-    const doneCollapsed = localStorage.getItem('vB_ContractDoneCollapsed') !== '0';
+    if (!currentContractSelected || !contracts[currentContractSelected]) {
+        currentContractSelected = active[0] || done[0] || null;
+    }
 
     const itemHtml = (n) => {
-        const c = contractColorFor(n, contracts);
         const info = contracts[n];
         const isActive = n === currentContractSelected;
         const sum = summarizeContractRows(studioContractRows.get(n) || []);
         const sub = info.completed
-            ? `已收款${info.completedAt ? '・' + info.completedAt : ''}`
-            : `${formatDiscountLabel(info.discount ?? 100)}・${sum.count} 筆${sum.unpaid > 0 ? `・未收 $${sum.unpaid.toLocaleString()}` : ''}`;
+            ? [sum.count + ' 件', info.completedAt].filter(Boolean).join(' · ')
+            : `${sum.count} 件${sum.unpaid > 0 ? ` · 待收 $${sum.unpaid.toLocaleString()}` : ''}`;
         return `
-        <button type="button" class="ct-list-item ${info.completed ? 'is-done' : ''} ${isActive ? 'is-active' : ''}" style="--cc:${c.fg};" data-contract-name="${qtEsc(n)}" aria-pressed="${isActive}" onclick="selectContract(this.dataset.contractName)">
-            <span class="ct-list-dot">${info.completed ? '✓' : ''}</span>
-            <span style="min-width:0; flex:1;">
-                <span class="ct-list-name">${qtEsc(n)}</span>
-                <span class="ct-list-sub">${sub}</span>
-            </span>
+        <button type="button" class="ct-list-item ${isActive ? 'is-active' : ''}" data-contract-name="${qtEsc(n)}" aria-pressed="${isActive}" onclick="selectContract(this.dataset.contractName)">
+            <span class="ct-list-name" title="${qtEsc(n)}">${qtEsc(n)}</span>
+            <span class="ct-list-sub">${qtEsc(sub)}</span>
         </button>`;
     };
 
-    let html = '';
-    if (names.length === 0) {
-        html = '<div style="color:var(--light); font-size:13px; padding:10px 0;">目前沒有建立任何合約</div>';
-    } else {
-        html += active.length ? active.map(itemHtml).join('') : '<div style="color:var(--light); font-size:12px; padding:6px 2px 12px;">進行中的合約都完成了</div>';
-        if (done.length) {
-            html += `<button class="ct-done-toggle" onclick="toggleDoneContractGroup()">
-                <span>✓ 已收款完成（${done.length}）</span><span>${doneCollapsed ? '▸ 展開' : '▾ 收起'}</span>
-            </button>`;
-            if (!doneCollapsed) html += done.map(itemHtml).join('');
+    const archiveOpen = localStorage.getItem('vB_ContractDoneCollapsed') === '0';
+    listEl.innerHTML = `${active.map(itemHtml).join('')}
+        ${done.length ? `<details class="ct-archive" ${archiveOpen ? 'open' : ''}>
+            <summary>已收款完成 <span>${done.length}</span></summary>
+            ${done.map(itemHtml).join('')}
+        </details>` : ''}
+        <p class="ct-list-empty" role="status" hidden></p>`;
+
+    const search = document.getElementById('contract-search');
+    const archive = listEl.querySelector('.ct-archive');
+    const empty = listEl.querySelector('.ct-list-empty');
+    const buttons = [...listEl.querySelectorAll('[data-contract-name]')];
+    search.oninput = () => {
+        const query = search.value.trim().toLocaleLowerCase();
+        let matches = 0;
+        for (const button of buttons) {
+            button.hidden = !button.dataset.contractName.toLocaleLowerCase().includes(query);
+            if (!button.hidden) matches++;
         }
+        if (archive) {
+            archive.hidden = !archive.querySelector('[data-contract-name]:not([hidden])');
+            archive.open = query ? !archive.hidden : localStorage.getItem('vB_ContractDoneCollapsed') === '0';
+        }
+        empty.hidden = matches !== 0;
+        empty.textContent = query ? '沒有符合的合約' : '還沒有合約';
+    };
+    if (archive) archive.ontoggle = () => {
+        if (!search.value.trim()) localStorage.setItem('vB_ContractDoneCollapsed', archive.open ? '0' : '1');
+    };
+    search.oninput();
+
+    const picker = document.getElementById('contract-picker');
+    picker.replaceChildren();
+    for (const [label, groupNames] of [['進行中', active], ['已收款完成', done]]) {
+        if (!groupNames.length) continue;
+        const group = document.createElement('optgroup');
+        group.label = label;
+        group.append(...groupNames.map(n => new Option(n, n)));
+        picker.append(group);
     }
-    listEl.innerHTML = html;
+    if (!names.length) picker.append(new Option('還沒有合約', ''));
+    picker.disabled = !names.length;
+    picker.value = currentContractSelected || '';
+    picker.onchange = () => selectContract(picker.value);
 
     const detailEl = document.getElementById('contract-detail');
     if (!detailEl) return;
     if (currentContractSelected && contracts[currentContractSelected]) {
         renderContractDetail(currentContractSelected, studioContractRows.get(currentContractSelected));
     } else {
-        detailEl.innerHTML = '<div style="color:var(--light); text-align:center; padding:80px 0; font-size:14px;">選擇一份合約即可查看明細</div>';
+        detailEl.innerHTML = `<div class="ct-empty"><h2>還沒有合約</h2><p>在案件明細選擇案件的合約欄位，即可建立合約。</p><button type="button" class="ct-btn" onclick="switchSlide(0)">前往案件明細</button></div>`;
     }
 }
 window.renderContractPage = renderContractPage;
 
-function toggleDoneContractGroup() {
-    const collapsed = localStorage.getItem('vB_ContractDoneCollapsed') !== '0';
-    localStorage.setItem('vB_ContractDoneCollapsed', collapsed ? '0' : '1');
-    renderContractPage();
-}
-window.toggleDoneContractGroup = toggleDoneContractGroup;
-
 function selectContract(name) {
     if (currentContractSelected === name || !studioContractRows.has(name)) return;
     currentContractSelected = name;
+    document.getElementById('contract-picker').value = name;
     for (const button of document.querySelectorAll('#contract-list [data-contract-name]')) {
         const selected = button.dataset.contractName === name;
         button.classList.toggle('is-active', selected);
@@ -4623,7 +4643,7 @@ function renderContractDetail(name, preparedRows) {
     const discount = info.discount ?? 100;
     const isDone = !!info.completed;
     const hasDiscount = discount < 100;
-    const curColor = contractColorFor(name).fg;
+    const labelColor = contractColorFor(name, contracts).fg;
     const rows = preparedRows || getContractRows(name);
     const sum = summarizeContractRows(rows);
     const arg = contractJsArg(name);
@@ -4642,145 +4662,120 @@ function renderContractDetail(name, preparedRows) {
     const unitCount = rows.reduce((t, x) => t + (itemList(x.d).length || 1), 0);
     window._contractPreviewBase = { name, totalOriginal: sum.baseOrig, currentPercent: discount, count: rows.length, units: unitCount };
     const presetChips = [100, 95, 92, 90, 88, 85, 80].map(p =>
-        `<button class="contract-preset-chip ${p === discount ? 'active' : ''}" style="--cc:${curColor};" onclick="setContractDiscountPreset(${p})">${formatDiscountLabel(p)}</button>`
+        `<button type="button" class="contract-preset-chip" aria-pressed="${p === discount}" data-percent="${p}" onclick="setContractDiscountPreset(${p})">${formatDiscountLabel(p)}</button>`
     ).join('');
 
     // 右邊的大價格面板：大字是總共要收的含稅；下面把「案子本身／追加費用／合計／折扣少收」分開列
-    const hasAddon = sum.addon !== 0;
+    const hasAddon = rows.some(row => row.addonItems.length);
     const received = rows.reduce((total, row) => total + contractNum(row.d[8]) + contractNum(row.d[12]), 0);
     const totals = `
-        <div class="ct-totals">
-            <div><span>合約總額（含稅）</span><strong>${$(sum.afterGross)}</strong><small>未稅 ${$(sum.after)}</small></div>
-            <div><span>已收款</span><strong>${$(received)}</strong></div>
-            <div class="${sum.unpaid > 0 ? 'ct-unpaid' : ''}"><span>待收款</span><strong>${$(sum.unpaid)}</strong></div>
-        </div>`;
+        <dl class="ct-totals" aria-label="合約金額">
+            <div><dt>合約總額（含稅）</dt><dd>${$(sum.afterGross)}</dd><small>未稅 ${$(sum.after)}</small></div>
+            <div><dt>已收款</dt><dd>${$(received)}</dd></div>
+            <div><dt>待收款</dt><dd>${$(sum.unpaid)}</dd></div>
+        </dl>`;
     let pricePanel = '';
     if (hasDiscount || hasAddon) {
         pricePanel += `
-            <details class="ct-price-breakdown"><summary>查看折扣與追加明細</summary><table class="ct-compare">
+            <details class="ct-price-breakdown"><summary>折扣與追加明細</summary><table class="ct-compare">
                 <thead><tr><th></th><th>未稅</th><th>含稅</th></tr></thead>
                 <tbody>
                     ${hasDiscount ? `<tr class="is-before"><td>案子原價</td><td>${$(sum.baseOrig)}</td><td>${$(sum.baseOrigGross)}</td></tr>` : ''}
                     <tr><td>${hasDiscount ? `案子折後` : '案子本身'}</td><td>${$(sum.base)}</td><td>${$(sum.baseGross)}</td></tr>
-                    ${hasAddon ? `<tr class="is-addon"><td>追加費用<small>不打折</small></td><td>＋${$(sum.addon).slice(2)}</td><td>＋${$(sum.addonGross).slice(2)}</td></tr>` : ''}
+                    ${hasAddon ? `<tr class="is-addon"><td>追加費用<small>維持原價</small></td><td>＋${$(sum.addon).slice(2)}</td><td>＋${$(sum.addonGross).slice(2)}</td></tr>` : ''}
                     <tr class="is-after"><td>合計</td><td>${$(sum.after)}</td><td>${$(sum.afterGross)}</td></tr>
                     ${hasDiscount ? `<tr class="is-diff"><td>折扣少收</td><td>－${$(sum.baseOrig - sum.base).slice(2)}</td><td>－${$(sum.baseOrigGross - sum.baseGross).slice(2)}</td></tr>` : ''}
                 </tbody>
             </table></details>`;
     }
-    let html = `
-        ${isDone ? `<div class="ct-done-banner"><span>✓ 這份合約已收款完成${info.completedAt ? '（' + info.completedAt + '）' : ''}，已收進左邊的「已收款完成」區</span><button onclick="toggleContractCompleted('${arg}')">重新開啟</button></div>` : ''}
-        <div class="ct-head ct-workbench-head ${isDone ? 'is-done' : ''}" style="--cc:${curColor};">
-            <div class="ct-head-left">
-                <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                    <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-                        <span style="width:14px; height:14px; border-radius:50%; background:${curColor}; flex-shrink:0; box-shadow:0 0 0 4px ${curColor}22;"></span>
-                        <div style="min-width:0;">
-                            <h3 style="font-size:20px; font-weight:900; margin:0; overflow-wrap:anywhere;">${qtEsc(name)}</h3>
-                            <div style="font-size:12px; color:var(--mid); font-weight:700; margin-top:3px;">共 ${rows.length} 筆案子・${formatDiscountLabel(discount)}</div>
-                        </div>
-                    </div>
-                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        ${isDone ? '' : `<button class="ct-btn ct-btn-done" onclick="toggleContractCompleted('${arg}')">✓ 標記已收款完成</button>`}
-                        <button class="ct-btn" onclick="renameContract('${arg}')">改名稱</button>
-                        <button class="ct-btn ct-btn-danger" onclick="deleteContractFromPage('${arg}')">刪除</button>
-                    </div>
+    const caseName = x => x.d[3] || x.d[1] || '未命名案件';
+    const paymentCell = amount => amount > 0 ? `<small>待收</small><strong>${amount.toLocaleString()}</strong>` : '<span class="ct-paid">已收齊</span>';
+    const moneyCells = x => `
+        ${hasDiscount ? `<td class="num ct-column-detail">${x.baseOrig.toLocaleString()}</td><td class="num ct-column-detail">${x.base.toLocaleString()}</td>` : ''}
+        ${hasAddon ? `<td class="num ct-column-detail">${x.addon ? '＋' + x.addon.toLocaleString() : '—'}</td>` : ''}
+        <td class="num ct-column-net">${x.after.toLocaleString()}</td>
+        <td class="num ct-column-gross">${x.afterGross.toLocaleString()}</td>
+        <td class="num ct-row-payment">${paymentCell(x.unpaid)}</td>`;
+    const body = rows.map(x => {
+        const k = qtEsc(keyOf(x));
+        const metadata = [x.d[1], x.d[2], x.year, x.hasInv ? '' : '免稅'].filter(Boolean).join(' · ');
+        const addonLines = x.addonItems.map(a => `<div>${qtEsc(a.desc || '追加')} · $${a.pre.toLocaleString()}</div>`).join('');
+        return `<tr class="ct-row" data-key="${k}" onclick="ctToggleRow(event, this.dataset.key)">
+            <td class="ct-check"><input type="checkbox" class="ct-cb" aria-label="選取 ${qtEsc(caseName(x))}" onchange="ctToggleRow(null, this.closest('tr').dataset.key)"></td>
+            <td class="ct-case"><strong>${qtEsc(caseName(x))}</strong><small>${qtEsc(metadata)}</small>${addonLines ? `<div class="ct-addon-lines">${addonLines}</div>` : ''}</td>
+            ${moneyCells(x)}
+        </tr>`;
+    }).join('');
+    const detail = document.getElementById('contract-detail');
+    detail.innerHTML = `
+        <section class="ct-workbench-head" aria-labelledby="ct-contract-title">
+            <div class="ct-contract-heading">
+                <div>
+                    <h2 id="ct-contract-title">${qtEsc(name)}</h2>
+                    <p>${rows.length} 件案件 · ${formatDiscountLabel(discount)}${isDone ? ` · 已收款完成${info.completedAt ? ' · ' + qtEsc(info.completedAt) : ''}` : ''}</p>
                 </div>
-
-                ${totals}
-                ${isDone ? '' : `
-                <details class="ct-settings">
-                    <summary>折扣與外觀設定</summary>
-                <div class="contract-discount-box">
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <label for="contract-discount-input" style="font-size:12px; font-weight:800; color:var(--mid);">折扣</label>
+                <details class="ct-management">
+                    <summary class="ct-btn">管理合約</summary>
+                    <div class="ct-management-actions">
+                        <button type="button" onclick="toggleContractCompleted('${arg}')">${isDone ? '重新開啟' : '標記已收款完成'}</button>
+                        <button type="button" onclick="renameContract('${arg}')">更改名稱</button>
+                        ${isDone ? '' : `<details class="ct-label-settings"><summary>案件標籤顏色</summary><div class="ct-label-colors">
+                            ${CONTRACT_PALETTE_CHOICES.map((color, index) => `<button type="button" aria-label="標籤顏色 ${index + 1}" aria-pressed="${labelColor === color}" onclick="changeContractColor('${arg}', '${color}')" style="--label-color:${color}"></button>`).join('')}
+                        </div></details>`}
+                        <button type="button" class="ct-delete" onclick="deleteContractFromPage('${arg}')">刪除合約</button>
+                    </div>
+                </details>
+            </div>
+            ${totals}
+            ${!isDone || pricePanel ? `<div class="ct-options">
+                ${isDone ? '' : `<details class="ct-settings">
+                    <summary>折扣設定</summary>
+                    <div class="ct-discount-controls">
+                        <label for="contract-discount-input">折數</label>
                         <div class="contract-discount-field">
-                            <input type="text" inputmode="decimal" id="contract-discount-input" value="${percentToDiscountInput(discount)}" placeholder="原價" autocomplete="off"
+                            <input type="text" inputmode="decimal" id="contract-discount-input" value="${percentToDiscountInput(discount)}" placeholder="原價" autocomplete="off" aria-describedby="ct-discount-help"
                                 oninput="updateContractDiscountPreview()" onkeydown="if(event.key==='Enter') applyContractDiscount('${arg}')">
                             <span>折</span>
                         </div>
-                        <button id="contract-discount-apply" onclick="applyContractDiscount('${arg}')" style="background:#1D1D1F; color:#fff; padding:9px 16px; border-radius:8px; font-weight:800; font-size:13px; cursor:pointer; border:none;">套用折扣</button>
+                        <button type="button" class="ct-btn" id="contract-discount-apply" onclick="applyContractDiscount('${arg}')">套用折扣</button>
                     </div>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">${presetChips}</div>
-                    <div id="contract-discount-preview" class="contract-discount-preview"></div>
-                    <div style="font-size:11px; color:var(--light); margin-top:6px;">打 9 或 90 都是九折，打 92 或 9.2 都是 92 折，空白或 0 就是原價</div>
-                </div>
-
-                <div style="display:flex; align-items:center; gap:8px; margin-top:16px; flex-wrap:wrap;">
-                    <label style="font-size:12px; font-weight:800; color:var(--mid);">合約顏色</label>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        ${CONTRACT_PALETTE_CHOICES.map(col => `<span onclick="changeContractColor('${arg}', '${col}')" style="width:22px; height:22px; border-radius:50%; background:${col}; cursor:pointer; display:inline-block; box-shadow:${col === curColor ? `0 0 0 2.5px #fff, 0 0 0 4.5px ${col}` : 'none'};"></span>`).join('')}
-                    </div>
-                </div>
+                    <div class="ct-discount-presets">${presetChips}</div>
+                    <p id="ct-discount-help">例如 9 或 90 代表九折。輸入 0 或留白可恢復原價。</p>
+                    <div id="contract-discount-preview" class="contract-discount-preview" role="status"></div>
                 </details>`}
                 ${pricePanel}
+            </div>` : ''}
+        </section>
+        <section class="ct-cases-panel" aria-labelledby="ct-cases-title">
+            <div class="ct-cases-heading">
+                <h3 id="ct-cases-title">合約案件</h3>
+                ${rows.length && (hasDiscount || hasAddon) ? `<button type="button" class="ct-btn ct-columns" aria-controls="ct-case-table" aria-pressed="false">顯示金額明細</button>` : ''}
             </div>
-        </div>
-
-        ${rows.length ? `<div class="ct-bill-bar">
-            <div class="ct-bill-info" id="ct-bill-info"></div>
-            <button class="st-btn st-btn-primary" id="ct-bill-btn" onclick="ctSendToBilling()">開啟請款 →</button>
-        </div>` : ''}
-        <div class="ct-table-wrap ${isDone ? 'is-done' : ''}">
-        <table class="ct-table">
-            <thead>
-                <tr class="ct-group-row">
-                    <th colspan="6"></th>
-                    <th colspan="2" class="ct-grp">案子本身（未稅）</th>
-                    ${hasAddon ? `<th class="ct-grp ct-grp-addon">追加</th>` : ''}
-                    <th colspan="2" class="ct-grp ct-grp-after" style="--cc:${curColor};">合計</th>
-                    <th></th>
-                </tr>
-                <tr>
-                    <th style="width:44px; text-align:center;"><input type="checkbox" id="ct-sel-all" onchange="ctToggleAll(this.checked)" title="全選／全不選"></th>
-                    <th style="width:40px;">序</th><th>年度</th><th>編號</th><th>客戶</th><th>案名</th>
-                    <th class="num">原價</th><th class="num">${hasDiscount ? '折後' : '金額'}</th>
-                    ${hasAddon ? `<th class="num">未稅</th>` : ''}
-                    <th class="num">未稅</th><th class="num">含稅</th>
-                    <th class="num" style="padding-right:14px;">收款</th>
-                </tr>
-            </thead>
-            <tbody>`;
-    const colCount = hasAddon ? 12 : 11;
-    if (rows.length === 0) {
-        html += `<tr><td colspan="${colCount}" style="text-align:center; color:var(--light); padding:48px 0;">目前沒有案子屬於這份合約，去案件明細表案名旁邊的下拉選單套用看看</td></tr>`;
-    } else {
-        rows.forEach((x, i) => {
-            const k = keyOf(x);
-            const addonLines = x.addonItems.length
-                ? `<div class="ct-addon-lines">${x.addonItems.map(a => `<div><span>追加</span>${qtEsc(a.desc)}　$${a.pre.toLocaleString()}</div>`).join('')}</div>`
-                : '';
-            html += `<tr class="ct-row" data-key="${k}" onclick="ctToggleRow(event, '${k}')">
-                <td style="text-align:center;"><input type="checkbox" class="ct-cb" onclick="event.stopPropagation()" onchange="ctToggleRow(null, '${k}')"></td>
-                <td style="color:var(--light); font-weight:700; text-align:center;">${i + 1}</td>
-                <td>${x.year}</td>
-                <td style="font-weight:700;">${qtEsc(x.d[1] || '')}</td>
-                <td>${qtEsc(x.d[2] || '')}</td>
-                <td style="text-align:left;"><span style="font-weight:700; color:${curColor};">${qtEsc(x.d[3] || '')}</span>${x.hasInv ? '' : ' <span class="ct-noinv">免稅</span>'}${addonLines}</td>
-                <td class="num muted">${x.baseOrig.toLocaleString()}</td>
-                <td class="num">${x.base.toLocaleString()}</td>
-                ${hasAddon ? `<td class="num ct-addon-cell">${x.addon ? '＋' + x.addon.toLocaleString() : '<span class="muted">—</span>'}</td>` : ''}
-                <td class="num" style="font-weight:800;">${x.after.toLocaleString()}</td>
-                <td class="num" style="font-weight:800;">${x.afterGross.toLocaleString()}</td>
-                <td class="num" style="padding-right:14px;">${x.unpaid > 0 ? `<span style="color:#D32F2F; font-weight:800;">未收 ${x.unpaid.toLocaleString()}</span>` : '<span style="color:#1F8A3B; font-weight:800;">✓ 收齊</span>'}</td>
-            </tr>`;
-        });
-    }
-    html += `</tbody>`;
-    if (rows.length > 0) {
-        html += `<tfoot><tr>
-            <td colspan="6" style="text-align:right; font-weight:900;">合計</td>
-            <td class="num muted">${sum.baseOrig.toLocaleString()}</td>
-            <td class="num" style="font-weight:800;">${sum.base.toLocaleString()}</td>
-            ${hasAddon ? `<td class="num ct-addon-cell" style="font-weight:900;">＋${sum.addon.toLocaleString()}</td>` : ''}
-            <td class="num" style="font-weight:900;">${sum.after.toLocaleString()}</td>
-            <td class="num" style="font-weight:900;">${sum.afterGross.toLocaleString()}</td>
-            <td class="num" style="padding-right:14px; font-weight:900; color:${sum.unpaid > 0 ? '#D32F2F' : '#1F8A3B'};">${sum.unpaid > 0 ? '未收 ' + sum.unpaid.toLocaleString() : '✓ 收齊'}</td>
-        </tr></tfoot>`;
-    }
-    html += `</table></div>`;
-
-    document.getElementById('contract-detail').innerHTML = html;
+            ${rows.length ? `<div class="ct-bill-bar">
+                <div class="ct-bill-info" id="ct-bill-info" role="status"></div>
+                <button type="button" class="ct-btn ct-primary" id="ct-bill-btn" onclick="ctSendToBilling()">帶入請款 <span aria-hidden="true">→</span></button>
+            </div>
+            <div class="ct-table-wrap">
+                <table class="ct-table" id="ct-case-table" aria-labelledby="ct-cases-title">
+                    <thead><tr>
+                        <th scope="col" class="ct-check"><input type="checkbox" id="ct-sel-all" onchange="ctToggleAll(this.checked)" aria-label="選取全部案件"></th>
+                        <th scope="col">案件</th>
+                        ${hasDiscount ? '<th scope="col" class="num ct-column-detail">案子原價</th><th scope="col" class="num ct-column-detail">案子折後</th>' : ''}
+                        ${hasAddon ? '<th scope="col" class="num ct-column-detail">追加費用</th>' : ''}
+                        <th scope="col" class="num ct-column-net">未稅</th><th scope="col" class="num ct-column-gross">含稅</th>
+                        <th scope="col" class="num ct-row-payment">收款</th>
+                    </tr></thead>
+                    <tbody>${body}</tbody>
+                    <tfoot><tr><th scope="row" colspan="2">合計</th>${moneyCells(sum)}</tr></tfoot>
+                </table>
+            </div>` : `<div class="ct-empty"><p>目前沒有案件。到案件明細即可將案件加入這份合約。</p><button type="button" class="ct-btn" onclick="switchSlide(0)">前往案件明細</button></div>`}
+        </section>`;
+    const columns = detail.querySelector('.ct-columns');
+    if (columns) columns.onclick = () => {
+        const expanded = detail.querySelector('.ct-table-wrap').classList.toggle('is-expanded');
+        columns.setAttribute('aria-pressed', String(expanded));
+        columns.textContent = expanded ? '收合金額明細' : '顯示金額明細';
+    };
     ctUpdateSelUI();
     updateContractDiscountPreview();
 }
@@ -4804,8 +4799,8 @@ function ctUpdateSelUI() {
     if (all) { all.checked = rows.length > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length; }
     const info = document.getElementById('ct-bill-info');
     if (info) info.innerHTML = n
-        ? `要請款的案子：<b>${n}</b> 件　未稅 <b>$ ${Math.round(net).toLocaleString()}</b>${addon ? `<span style="color:#C96500;">（含追加 $${Math.round(addon).toLocaleString()}）</span>` : ''}　含稅 <b>$ ${Math.round(gross).toLocaleString()}</b>`
-        : `<span style="color:var(--light);">勾選下面要請款的案子</span>`;
+        ? `<strong>已選 ${n} 件</strong><span class="ct-bill-gross">含稅 <b>$ ${Math.round(gross).toLocaleString()}</b></span><small>未稅 $ ${Math.round(net).toLocaleString()}${addon ? ` · 含追加 $ ${Math.round(addon).toLocaleString()}` : ''}</small>`
+        : '<span>勾選要請款的案件</span>';
     const btn = document.getElementById('ct-bill-btn');
     if (btn) btn.disabled = n === 0;
 }
@@ -4846,18 +4841,21 @@ function updateContractDiscountPreview() {
     if (!input || !box || !base) return;
     const percent = discountInputToPercent(input.value);
 
-    document.querySelectorAll('.contract-preset-chip').forEach(chip => {
-        const m = chip.getAttribute('onclick').match(/\((\d+(?:\.\d+)?)\)/);
-        chip.classList.toggle('selected', !!m && percent !== null && parseFloat(m[1]) === percent);
+    document.querySelectorAll('#contract-detail .contract-preset-chip').forEach(chip => {
+        const selected = Number(chip.dataset.percent) === percent;
+        chip.classList.toggle('selected', selected);
+        chip.setAttribute('aria-pressed', String(selected));
     });
 
     if (percent === null) {
         input.classList.add('invalid');
-        box.innerHTML = `<span style="color:#D32F2F;">看不懂這個數字，請輸入像 9、92、9.5 這樣的折數</span>`;
+        input.setAttribute('aria-invalid', 'true');
+        box.innerHTML = '<span class="ct-invalid">請輸入有效折數，例如 9、92 或 9.5。</span>';
         if (applyBtn) applyBtn.disabled = true;
         return;
     }
     input.classList.remove('invalid');
+    input.removeAttribute('aria-invalid');
     if (applyBtn) applyBtn.disabled = false;
 
     if (base.count === 0) {
@@ -4865,7 +4863,7 @@ function updateContractDiscountPreview() {
         return;
     }
     if (percent === base.currentPercent) {
-        box.innerHTML = `<span style="color:var(--light);">目前就是 ${formatDiscountLabel(percent)}</span>`;
+        box.textContent = `目前折扣為${formatDiscountLabel(percent)}`;
         return;
     }
     const after = Math.round(base.totalOriginal * percent / 100);

@@ -1,9 +1,16 @@
-<div class="page-content" data-studio-panel="contracts">
-    <div class="white-card ct-workbench">
+<div class="page-content ct-page" data-studio-panel="contracts">
+    <div class="ct-workbench">
         <aside class="ct-workbench-list" aria-label="合約清單">
-            <h2>合約清單</h2>
+            <div class="ct-list-header">
+                <h2>合約清單</h2>
+                <input type="search" id="contract-search" aria-label="搜尋合約名稱" placeholder="搜尋合約名稱">
+            </div>
             <div id="contract-list"></div>
         </aside>
+        <label class="ct-picker">
+            <span>切換合約</span>
+            <select id="contract-picker"></select>
+        </label>
         <section id="contract-detail" class="ct-workbench-detail" aria-label="合約明細"></section>
     </div>
 </div>

@@ -603,7 +603,6 @@
         }
 
         /* ============ V3.51 合約折扣 ============ */
-        .contract-discount-box { flex: 1 1 100%; }
         .contract-discount-field { display: flex; align-items: center; background: #FFF; border: 1px solid var(--card-border); border-radius: 8px; padding: 0 10px 0 4px; height: 38px; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s; }
         .contract-discount-field:focus-within { border-color: #1D1D1F; box-shadow: 0 0 0 3px rgba(0,0,0,0.06); }
         .contract-discount-field input { width: 64px; border: none; outline: none; text-align: right; font-size: 16px; font-weight: 900; font-family: inherit; background: transparent; color: var(--text-main); padding: 0 4px; }
@@ -611,7 +610,6 @@
         .contract-discount-field span { font-size: 13px; font-weight: 800; color: var(--mid); }
         .contract-preset-chip { border: 1px solid var(--card-border); background: #FFF; color: var(--mid); padding: 5px 12px; border-radius: 50px; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; }
         .contract-preset-chip:hover { color: var(--text-main); border-color: rgba(0,0,0,0.2); }
-        .contract-preset-chip.active { box-shadow: inset 0 0 0 1.5px var(--cc); color: var(--cc); }
         .contract-preset-chip.selected { background: #1D1D1F; color: #FFF; border-color: #1D1D1F; box-shadow: none; }
         #contract-discount-apply:disabled { opacity: 0.35; cursor: not-allowed; }
         .contract-discount-preview { margin-top: 10px; font-size: 13px; color: var(--mid); font-weight: 600; min-height: 18px; }
@@ -740,18 +738,6 @@
         .lb-close { margin-top: 12px; width: 100%; height: 40px; border: none; background: #F4F7F6; border-radius: 50px; font-weight: 800; font-size: 14px; color: var(--mid); cursor: pointer; font-family: inherit; }
         .lb-close:hover { background: #E5E5EA; color: var(--text-main); }
 
-        /* ============ V3.59 合約頁分開列追加費用 ============ */
-        .ct-compare tr.is-addon td { color: #C96500; }
-        .ct-compare tr.is-addon td:first-child { color: #C96500; }
-        .ct-compare td small { display: block; font-size: 10px; color: var(--light); font-weight: 700; }
-        .ct-compare tr.is-after td { border-top: 2px solid rgba(0,0,0,0.12); }
-        .ct-table .ct-grp-addon { color: #C96500 !important; border-bottom-color: #E07B00 !important; }
-        .ct-table td.ct-addon-cell { color: #C96500; font-weight: 800; }
-        .ct-table td .muted, .ct-table td.muted { color: var(--light); }
-        .ct-addon-lines { margin-top: 4px; font-size: 11px; color: var(--mid); font-weight: 700; line-height: 1.6; }
-        .ct-addon-lines span { display: inline-block; font-size: 10px; font-weight: 900; color: #C96500; background: rgba(224,123,0,0.1); padding: 0 6px; border-radius: 4px; margin-right: 6px; }
-
-        /* ============ V3.58 追加費用 ============ */
         .addon-chip { flex-shrink: 0; cursor: pointer; user-select: none; font-size: 11px; font-weight: 900; line-height: 1; height: 16px; min-width: 16px; padding: 0 5px; box-sizing: border-box; border-radius: 50px; display: inline-flex; align-items: center; justify-content: center; color: rgba(0,0,0,0.35); background: rgba(0,0,0,0.05); opacity: 0; transition: opacity 0.15s; }
         tr:hover .addon-chip, .addon-chip:focus { opacity: 1; }
         .addon-chip:hover { color: #C96500; background: rgba(201,101,0,0.12); }
@@ -817,68 +803,10 @@
         .inv-addon-tag { display: inline-block; font-size: 10px; font-weight: 900; color: #C96500; background: rgba(224,123,0,0.1); padding: 1px 7px; border-radius: 4px; margin-right: 6px; }
 
         /* ============ V3.57 合約 → 請款 ============ */
-        .ct-bill-bar { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; padding: 10px 14px 10px 16px; background: #FFF; border: 1px solid var(--card-border); border-radius: 12px; }
-        .ct-bill-info { font-size: 13px; font-weight: 700; color: var(--mid); }
-        .ct-bill-info b { color: #1D1D1F; font-weight: 900; font-variant-numeric: tabular-nums; }
-        .ct-table tr.ct-row { cursor: pointer; }
-        .ct-table tr.ct-row.is-on td { background: rgba(var(--primary-rgb), 0.06); }
-        .ct-table .ct-cb, #ct-sel-all { width: 16px !important; height: 16px !important; accent-color: #1D1D1F; cursor: pointer; margin: auto; display: block; }
         .bill-source-banner { align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 9px 12px 9px 14px; background: #F4F5F7; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--mid); }
         .bill-source-banner b { color: #1D1D1F; }
         .bill-source-banner button { border: 1px solid var(--card-border); background: #FFF; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; color: var(--text-main); }
         .bill-source-banner button:hover { background: #F9FAFB; }
-
-        /* ============ V3.53 合約頁 ============ */
-        .ct-list-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; cursor: pointer; margin-bottom: 8px; background: #FFF; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background 0.15s; }
-        .ct-list-item:hover { background: #F7F8FA; }
-        .ct-list-item.is-active { background: color-mix(in srgb, var(--cc) 10%, #FFF); box-shadow: inset 0 0 0 1.5px var(--cc); }
-        .ct-list-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cc); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; color: #FFF; font-weight: 900; }
-        .ct-list-name { font-weight: 800; font-size: 13px; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ct-list-item.is-active .ct-list-name { color: var(--cc); }
-        .ct-list-sub { font-size: 11px; color: var(--light); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ct-list-item.is-done { opacity: 0.5; filter: grayscale(0.8); box-shadow: none; background: transparent; }
-        .ct-list-item.is-done .ct-list-dot { width: 14px; height: 14px; background: #9AA0A6; }
-        .ct-list-item.is-done.is-active { opacity: 0.85; background: #F2F3F5; box-shadow: inset 0 0 0 1.5px #9AA0A6; }
-        .ct-done-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; margin: 14px 0 8px; padding: 9px 12px; border: 1px dashed var(--card-border); background: transparent; border-radius: 10px; font-size: 12px; font-weight: 800; color: var(--mid); cursor: pointer; font-family: inherit; }
-        .ct-done-toggle:hover { background: #F7F8FA; }
-
-        .ct-done-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #1D1D1F; color: #FFF; padding: 12px 18px; border-radius: 14px; margin-bottom: 12px; font-size: 13px; font-weight: 800; }
-        .ct-done-banner button { background: #FFF; color: #1D1D1F; border: none; padding: 7px 14px; border-radius: 50px; font-weight: 800; font-size: 12px; cursor: pointer; font-family: inherit; }
-        .ct-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 22px; background: linear-gradient(135deg, color-mix(in srgb, var(--cc) 8%, #FFF), #FFF); border: 1px solid color-mix(in srgb, var(--cc) 18%, transparent); border-radius: 18px; padding: 22px 24px; margin-bottom: 18px; }
-        .ct-head.is-done, .ct-table-wrap.is-done { opacity: 0.55; filter: grayscale(0.85); }
-        .ct-btn { background: rgba(0,0,0,0.05); color: var(--text-main); padding: 9px 14px; border-radius: 10px; font-weight: 800; font-size: 13px; cursor: pointer; border: none; font-family: inherit; white-space: nowrap; }
-        .ct-btn:hover { background: rgba(0,0,0,0.09); }
-        .ct-btn-done { background: #1F8A3B; color: #FFF; }
-        .ct-btn-done:hover { background: #18722F; }
-        .ct-btn-danger { background: rgba(255,59,48,0.1); color: #D32F2F; }
-        .ct-hint { margin-top: 14px; padding: 10px 14px; background: rgba(31,138,59,0.08); color: #1F8A3B; border-radius: 10px; font-size: 12px; font-weight: 800; }
-
-        .ct-price-panel { background: #FFF; border-radius: 16px; padding: 20px 22px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.05); align-self: start; border-top: 4px solid var(--cc); }
-        .ct-price-label { font-size: 12px; font-weight: 800; color: var(--mid); }
-        .ct-price-big { font-size: 40px; font-weight: 900; color: #1D1D1F; line-height: 1.1; margin-top: 6px; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
-        .ct-price-net { font-size: 15px; font-weight: 800; color: var(--cc); margin-top: 4px; }
-        .ct-compare { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
-        .ct-compare th { position: static !important; background: transparent !important; padding: 0 0 6px !important; font-size: 11px !important; color: var(--light) !important; text-align: right; border: none !important; text-transform: none !important; letter-spacing: 0 !important; }
-        .ct-compare td { height: auto !important; padding: 7px 0; border-top: 1px solid rgba(0,0,0,0.06); border-bottom: none; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-        .ct-compare td:first-child { text-align: left; color: var(--mid); font-weight: 800; }
-        .ct-compare tr:hover td { background: transparent !important; box-shadow: none !important; }
-        .ct-compare tr.is-before td:not(:first-child) { color: var(--light); text-decoration: line-through; }
-        .ct-compare tr.is-after td { color: #1D1D1F; font-weight: 900; }
-        .ct-compare tr.is-diff td:not(:first-child) { color: #D32F2F; }
-        .ct-collect { margin-top: 14px; padding: 8px 12px; border-radius: 10px; background: rgba(211,47,47,0.07); color: #D32F2F; font-size: 12px; font-weight: 800; }
-        .ct-collect.is-paid { background: rgba(31,138,59,0.08); color: #1F8A3B; }
-
-        .ct-table { width: 100%; font-size: 13px; border-collapse: collapse; background: #FFF; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
-        .ct-table th { position: static !important; background: #FAFAFC !important; font-size: 11px; color: var(--light); padding: 10px 8px; text-align: left; }
-        .ct-table th.num, .ct-table td.num { text-align: right; }
-        .ct-table .ct-group-row th { padding: 8px 8px 0; background: #FAFAFC !important; border-bottom: none; }
-        .ct-table .ct-grp { text-align: center !important; color: var(--mid) !important; border-bottom: 2px solid rgba(0,0,0,0.12) !important; }
-        .ct-table .ct-grp-after { color: var(--cc) !important; border-bottom-color: var(--cc) !important; }
-        .ct-table td { padding: 10px 8px; height: auto; border-bottom: 1px solid #F2F2F5; font-variant-numeric: tabular-nums; text-align: left; }
-        .ct-table td.muted { color: var(--light); }
-        .ct-table tfoot td { background: #FAFAFC; border-top: 2px solid rgba(0,0,0,0.08); }
-        .ct-noinv { font-size: 10px; color: var(--light); background: rgba(0,0,0,0.05); padding: 1px 6px; border-radius: 4px; font-weight: 700; }
-        @media (max-width: 1300px) { .ct-head { grid-template-columns: 1fr; } }
 
         /* ============ V3.50 報價單改版 ============ */
         .qt-page { padding: 0 !important; }
@@ -1023,7 +951,7 @@
             .qt-btn, #qt-toast { transition: none; }
         }
     </style>
-    <link rel="stylesheet" href="studio-ui.css?v=deadlines-1">
+    <link rel="stylesheet" href="studio-ui.css?v=contract-ui-1">
 </head>
 <body data-studio="main">
 
@@ -1322,7 +1250,7 @@
 
     </div>
 </div>
-<script src="finance-core.js?v=deadlines-1"></script>
+<script src="finance-core.js?v=contract-ui-1"></script>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
