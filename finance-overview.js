@@ -6,9 +6,7 @@
     const retry = panel.querySelector('#overview-retry');
     const more = panel.querySelector('#overview-more');
     const chart = panel.querySelector('#overview-chart');
-    const deliveryList = panel.querySelector('#delivery-list');
-    const deliveryCount = panel.querySelector('#delivery-count');
-    const deliveryMore = panel.querySelector('#delivery-more');
+    const archiveDrawer = panel.querySelector('#overview-archive-drawer');
     renderYearList();
     const list = panel.querySelector('#overview-projects');
     const limit = 6;
@@ -23,8 +21,6 @@
     let visibleCount = limit;
     let projects = [];
     let lists = {};
-    let deliveryEntries = [];
-    let showAllDeliveries = false;
     let midnightRefresh;
 
     function dateKey(value, baseYear) {
@@ -81,6 +77,7 @@
         const delivery = dateKey(record.end);
         return {
             id: text(record.id), client: text(record.client), name: text(record.name) || text(record.id) || '未命名案件',
+            status: text(record.status),
             date: delivery || dateKey(record.start), delivery, done: archiveDone(record),
             active: /製作中|審/.test(text(record.status)), urgent: record.tag === 'Urgent'
         };
@@ -129,24 +126,32 @@
         }
         // ISO date-only values are UTC here so daylight-saving changes do not affect the calendar-day difference.
         const now = Date.parse(todayKey);
-        deliveryEntries = cases.filter(project => !project.done && project.delivery >= todayKey && project.delivery <= lastDay)
-            .sort((first, second) => first.delivery.localeCompare(second.delivery) || first.name.localeCompare(second.name, 'zh-TW'))
-            .map(project => ({ project, daysLeft: (Date.parse(project.delivery) - now) / 86400000 }));
-        deliveryCount.textContent = deliveryEntries.length ? `5 天內 · ${number.format(deliveryEntries.length)} 件` : '';
-        renderDeliveryList();
+        const scheduled = cases.filter(project => !project.done && project.delivery && project.delivery <= lastDay)
+            .sort((first, second) => first.delivery.localeCompare(second.delivery) || first.name.localeCompare(second.name, 'zh-TW'));
+        renderDeliveryList('delivery', scheduled.filter(project => project.delivery >= todayKey), todayKey, now, '未來 5 天內沒有待交件的案件。');
+        renderDeliveryList('overdue', scheduled.filter(project => project.delivery < todayKey), todayKey, now, '目前沒有逾期未交件的案件。');
     }
 
-    function renderDeliveryList() {
-        const shown = showAllDeliveries ? deliveryEntries : deliveryEntries.slice(0, limit);
-        const entries = shown.map(({ project, daysLeft }) => {
-            const label = daysLeft === 0 ? '今天交件' : daysLeft === 1 ? '明天交件' : `剩 ${daysLeft} 天`;
-            return projectItem(project, { label, daysLeft });
-        });
-        if (!entries.length) entries.push(emptyItem('未來 5 天內沒有待交件的案件。'));
-        deliveryList.replaceChildren(...entries);
-        deliveryMore.hidden = deliveryEntries.length <= limit;
-        deliveryMore.setAttribute('aria-expanded', String(showAllDeliveries));
-        deliveryMore.textContent = showAllDeliveries ? '收合預告' : `顯示全部 ${deliveryEntries.length} 件`;
+    function renderDeliveryList(key, entries, todayKey, today, emptyLabel) {
+        const container = panel.querySelector(`#${key}-list`);
+        const hint = panel.querySelector(`#${key}-scroll`);
+        const count = panel.querySelector(`#${key}-count`);
+        const canScroll = entries.length > 3;
+        const scrollTop = container.scrollTop;
+        const fragment = document.createDocumentFragment();
+        const currentYear = todayKey.slice(0, 4);
+        for (const project of entries) {
+            const daysLeft = (Date.parse(project.delivery) - today) / 86400000;
+            fragment.append(projectItem(project, { daysLeft, showYear: !project.delivery.startsWith(currentYear) }));
+        }
+        if (!entries.length) fragment.append(emptyItem(emptyLabel));
+        container.replaceChildren(fragment);
+        container.scrollTop = scrollTop;
+        if (canScroll) container.tabIndex = 0;
+        else container.removeAttribute('tabindex');
+        hint.hidden = !canScroll;
+        const label = (key === 'delivery' ? '5 天內 · ' : '') + number.format(entries.length) + ' 件';
+        if (count.textContent !== label) count.textContent = label;
     }
 
     function renderOverviewChart() {
@@ -178,26 +183,37 @@
         }
     }
 
-    function projectItem(project, countdown) {
+    function projectItem(project, reminder) {
         const item = document.createElement('li');
         const hasCase = project.row !== undefined;
-        const entry = document.createElement(hasCase ? 'button' : 'div');
+        const entry = document.createElement(hasCase || reminder ? 'button' : 'div');
         entry.className = 'overview-project';
+        if (hasCase || reminder) entry.type = 'button';
         if (hasCase) {
-            entry.type = 'button';
             entry.dataset.overviewRow = project.row;
-            if (countdown) entry.dataset.deliveryYear = project.caseYear;
+            if (reminder) entry.dataset.deliveryYear = project.caseYear;
+        } else if (reminder) {
+            entry.addEventListener('click', () => openArchiveDrawer(project));
         }
-        entry.innerHTML = '<span class="overview-project-details"><strong></strong><small></small></span><span class="overview-project-date"></span>';
+        entry.innerHTML = '<span class="overview-project-details"><strong></strong><small></small></span><time class="overview-project-date"></time>';
         entry.querySelector('strong').textContent = project.name;
         entry.querySelector('small').textContent = [project.client, project.id, hasCase ? '' : '舊管理表'].filter(Boolean).join(' · ');
-        const date = countdown ? project.delivery : project.date;
-        entry.lastElementChild.textContent = date ? date.slice(5).replace('-', '/') : '未排日期';
-        if (countdown) {
+        const date = reminder ? project.delivery : project.date;
+        const dateLabel = entry.lastElementChild;
+        if (date) {
+            dateLabel.dateTime = date;
+            dateLabel.title = date.replaceAll('-', '/');
+        }
+        dateLabel.textContent = date ? (reminder?.showYear ? date : date.slice(5)).replaceAll('-', '/') : '未排日期';
+        if (reminder) {
+            const { daysLeft } = reminder;
             const badge = document.createElement('span');
             badge.className = 'overview-delivery-badge';
-            badge.dataset.daysLeft = countdown.daysLeft;
-            badge.textContent = countdown.label;
+            badge.dataset.daysLeft = daysLeft;
+            if (daysLeft < 0) badge.textContent = `逾期 ${number.format(-daysLeft)} 天`;
+            else if (daysLeft === 0) badge.textContent = '今天交件';
+            else if (daysLeft === 1) badge.textContent = '明天交件';
+            else badge.textContent = `剩 ${daysLeft} 天`;
             entry.append(badge);
         }
         item.append(entry);
@@ -209,6 +225,14 @@
         item.className = 'overview-empty';
         item.textContent = label;
         return item;
+    }
+
+    function openArchiveDrawer(project) {
+        archiveDrawer.querySelector('#overview-archive-context').textContent = [project.client, project.id, '舊管理表'].filter(Boolean).join(' · ');
+        archiveDrawer.querySelector('#overview-archive-title').textContent = project.name;
+        archiveDrawer.querySelector('#overview-archive-end').textContent = project.delivery.replaceAll('-', '/');
+        archiveDrawer.querySelector('#overview-archive-production').textContent = project.status || '未標記';
+        archiveDrawer.showModal();
     }
 
     function renderOverviewList() {
@@ -238,7 +262,7 @@
         const outstanding = projects.filter(project => !project.done).sort((first, second) => (first.date || '9999').localeCompare(second.date || '9999'));
         lists = {
             upcoming: outstanding.filter(project => project.date && project.date >= todayKey),
-            overdue: outstanding.filter(project => project.date && project.date < todayKey).reverse(),
+            overdue: outstanding.filter(project => project.delivery && project.delivery < todayKey).reverse(),
             urgent: outstanding.filter(project => project.urgent)
         };
         const scheduledPeriod = sameYear ? todayKey.slice(0, 7) : year + '-';
@@ -505,6 +529,7 @@
         if (panel.hidden) {
             clearTimeout(midnightRefresh);
             if (paymentDialog.open) paymentDialog.close();
+            if (archiveDrawer.open) archiveDrawer.close();
         }
     });
     window.focusStudioReceivables = tab => {
@@ -534,11 +559,7 @@
             visibleCount = limit;
             renderOverviewList();
         }
-        if (overviewRow !== undefined) openCase(overviewRow, deliveryYear);
-    });
-    deliveryMore.addEventListener('click', () => {
-        showAllDeliveries = !showAllDeliveries;
-        renderDeliveryList();
+        if (overviewRow !== undefined) openCase(overviewRow, deliveryYear).catch(() => qtToast('無法開啟案件明細，請稍後再試。'));
     });
     retry.addEventListener('click', loadArchive);
     more.addEventListener('click', () => {

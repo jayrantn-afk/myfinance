@@ -11,19 +11,47 @@
         </div>
     </section>
 
-    <section class="overview-card overview-delivery" aria-labelledby="delivery-heading">
-        <div class="overview-card-heading">
-            <h3 id="delivery-heading">即將交件</h3>
-            <span class="overview-delivery-count" id="delivery-count" role="status"></span>
-        </div>
-        <ul class="overview-projects" id="delivery-list"></ul>
-        <button type="button" class="overview-more" id="delivery-more" aria-controls="delivery-list" aria-expanded="false" hidden></button>
-    </section>
+    <div class="overview-delivery-board">
+        <section class="overview-card overview-delivery" aria-labelledby="delivery-heading">
+            <div class="overview-card-heading">
+                <h3 id="delivery-heading">即將交件</h3>
+                <span class="overview-delivery-count" id="delivery-count" role="status"></span>
+            </div>
+            <ul class="overview-projects" role="list" id="delivery-list" aria-labelledby="delivery-heading"></ul>
+            <p class="overview-delivery-hint" id="delivery-scroll" hidden>向下滑動查看更多</p>
+        </section>
+        <section class="overview-card overview-delivery overview-delivery-overdue" aria-labelledby="overdue-heading">
+            <div class="overview-card-heading">
+                <h3 id="overdue-heading">逾期未交件</h3>
+                <span class="overview-delivery-count" id="overdue-count" role="status"></span>
+            </div>
+            <ul class="overview-projects" role="list" id="overdue-list" aria-labelledby="overdue-heading"></ul>
+            <p class="overview-delivery-hint" id="overdue-scroll" hidden>向下滑動查看更多</p>
+        </section>
+    </div>
+
+    <dialog class="case-detail-drawer overview-archive-drawer" id="overview-archive-drawer" aria-labelledby="overview-archive-title">
+        <form method="dialog">
+            <header class="case-drawer-header">
+                <div>
+                    <p id="overview-archive-context"></p>
+                    <h2 id="overview-archive-title"></h2>
+                </div>
+                <button type="submit" class="overview-archive-close" aria-label="關閉案件明細">×</button>
+            </header>
+            <div class="case-drawer-body">
+                <dl class="case-drawer-amounts">
+                    <div><dt>交件日</dt><dd id="overview-archive-end"></dd></div>
+                    <div><dt>製作狀態</dt><dd id="overview-archive-production"></dd></div>
+                </dl>
+            </div>
+        </form>
+    </dialog>
 
     <dl class="overview-stats">
         <div class="overview-card"><dt id="overview-scheduled-label">本月排程</dt><dd id="overview-scheduled">0</dd></div>
         <div class="overview-card"><dt>製作中</dt><dd id="overview-active">0</dd></div>
-        <div class="overview-card"><dt>已逾期</dt><dd id="overview-overdue">0</dd></div>
+        <div class="overview-card"><dt>年度逾期</dt><dd id="overview-overdue">0</dd></div>
         <div class="overview-card"><dt>急件</dt><dd id="overview-urgent">0</dd></div>
     </dl>
 
@@ -78,9 +106,9 @@
             <div id="overview-chart" class="overview-chart" aria-label="按交件日統計案量"></div>
         </section>
 
-        <section class="overview-card overview-deadlines" aria-labelledby="overview-deadlines-title">
+        <details class="overview-card overview-deadlines" aria-labelledby="overview-deadlines-title">
+            <summary id="overview-deadlines-title">完整交件清單</summary>
             <div class="overview-card-heading">
-                <h3 id="overview-deadlines-title">交件清單</h3>
                 <div class="overview-segment" role="group" aria-label="交件狀態">
                     <button type="button" data-overview-list="upcoming" aria-pressed="true">近期</button>
                     <button type="button" data-overview-list="overdue" aria-pressed="false">逾期</button>
@@ -91,6 +119,6 @@
             <button type="button" class="overview-more" id="overview-retry" hidden>重試讀取</button>
             <ul class="overview-projects" id="overview-projects"></ul>
             <button type="button" class="overview-more" id="overview-more" hidden></button>
-        </section>
+        </details>
     </div>
 </section>
