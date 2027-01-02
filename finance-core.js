@@ -401,7 +401,7 @@ document.addEventListener('change', event => {
 const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview', 'customers'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'client-codes-1';
+const studioAssetVersion = 'duration-pricing-1';
 const studioHomeRoute = studioRoutes.indexOf('overview');
 let studioStarted = false;
 let studioSelected = studioHomeRoute;
@@ -4024,6 +4024,7 @@ function calc(r, c, save=true) {
     }
     
     const rowForItems = { ...getRowData(r), 25: g(25) };
+    if (c === 0 || c === 1 || c === 2) syncVideoPriceButton(document.getElementById('r' + r), g(2));
     const iSplit = itemSplit(rowForItems);
     if (iSplit) {
         s(9, String(iSplit.base));
@@ -5269,6 +5270,7 @@ function resolveClientCode(code, inCustomerField = false) {
 function renderClientCodes() {
     const panel = document.querySelector('[data-studio-panel="customers"]:not([hidden])');
     if (!panel) return;
+    renderVideoPriceSettings(panel);
     const edits = readClientCodeEdits();
     const history = clientCodeHistory();
     const dialog = panel.querySelector('dialog');
@@ -5327,4 +5329,69 @@ function renderClientCodes() {
         panel.querySelector(`button[aria-label="編輯代碼 ${code}"]`)?.focus();
         qtToast('已儲存客戶代碼');
     };
+}
+
+const VIDEO_PRICE_KEY = 'vB_VideoDurationPrices';
+const VIDEO_PRICE_CLIENTS = ['草菴行銷', '日幸'];
+const VIDEO_PRICE_LIMITS = [30, 60, 90, 120];
+
+function getVideoPrices() {
+    try { return JSON.parse(localStorage.getItem(VIDEO_PRICE_KEY)) || {}; }
+    catch { return {}; }
+}
+
+function parseVideoSeconds(value) {
+    value = value.trim();
+    const clock = /^(\d+):([0-5]\d)$/.exec(value);
+    const seconds = clock ? Number(clock[1]) * 60 + Number(clock[2]) : /^\d+$/.test(value) ? Number(value) : 0;
+    return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
+}
+
+function videoPriceFor(client, seconds) {
+    if (!seconds) return null;
+    const index = VIDEO_PRICE_LIMITS.findIndex(limit => seconds <= limit);
+    const value = getVideoPrices()[client]?.[index];
+    return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function hasVideoPricing(client) {
+    return VIDEO_PRICE_CLIENTS.includes(client) && getVideoPrices()[client]?.some(Number.isFinite);
+}
+
+function renderVideoPriceSettings(panel) {
+    if (panel.querySelector('[data-video-settings]')) return;
+    const section = document.createElement('section');
+    section.dataset.videoSettings = '';
+    section.innerHTML = '<h2>影片秒數報價</h2><p>填寫未稅金額（NT$）。空白代表該段手動報價。</p>';
+    const prices = getVideoPrices();
+    for (const client of VIDEO_PRICE_CLIENTS) {
+        const form = document.createElement('form');
+        form.style.cssText = 'padding:12px;border:1px solid var(--studio-line);margin-bottom:10px;border-radius:8px';
+        form.innerHTML = `<strong>${client}</strong><div style="display:flex;flex-wrap:wrap;gap:10px;margin-block:8px">${VIDEO_PRICE_LIMITS.map((limit,index)=>`<label style="display:grid;gap:4px">${index ? '超過 '+VIDEO_PRICE_LIMITS[index-1]+' 至 ' : ''}${limit} 秒<input aria-label="${client} ${limit} 秒價格" type="number" min="0" step="1" style="width:130px;max-width:100%"></label>`).join('')}</div><button class="month-btn" type="submit">儲存 ${client} 價目</button><span role="status" style="margin-left:8px"></span>`;
+        const fields = [...form.querySelectorAll('input')];
+        fields.forEach((input,index) => { input.value = prices[client]?.[index] ?? ''; });
+        form.onsubmit = event => {
+            event.preventDefault();
+            const latest = getVideoPrices();
+            latest[client] = fields.map(input => input.value === '' ? null : input.valueAsNumber);
+            const status = form.querySelector('[role="status"]');
+            try {
+                localStorage.setItem(VIDEO_PRICE_KEY, JSON.stringify(latest));
+                const table = document.getElementById('tb');
+                if (table) table.dataset.needsRefresh = '';
+                status.textContent = '已儲存';
+            } catch { status.textContent = '無法儲存，請稍後再試。'; }
+        };
+        section.append(form);
+    }
+    panel.prepend(section);
+}
+
+function syncVideoPriceButton(row, client) {
+    const button = row?.querySelector('.case-row-open');
+    if (!button) return;
+    const enabled = Boolean(hasVideoPricing(client));
+    button.textContent = enabled ? '秒數' : '›';
+    button.title = enabled ? '開啟影片秒數報價' : '開啟案件明細';
+    button.style.fontSize = enabled ? '10px' : '';
 }

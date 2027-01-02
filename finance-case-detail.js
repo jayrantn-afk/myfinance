@@ -80,6 +80,70 @@
         errorLine.hidden = false;
     }
 
+    const videoSection = document.createElement('section');
+    videoSection.className = 'case-drawer-section';
+    videoSection.hidden = true;
+    videoSection.innerHTML = '<h3>影片秒數報價</h3><label for="video-duration">影片秒數</label><input id="video-duration" placeholder="例如 65 或 1:05"><label for="video-price">案件未稅金額（NT$）</label><input id="video-price" type="number" min="0" step="1"><p role="status"></p><button type="button" data-apply-video-price hidden>套用建議價</button>';
+    drawer.querySelector('#case-payment-heading').parentElement.before(videoSection);
+    const durationInput = videoSection.querySelector('#video-duration');
+    const priceInput = videoSection.querySelector('#video-price');
+    const priceStatus = videoSection.querySelector('[role="status"]');
+    const applyPrice = videoSection.querySelector('[data-apply-video-price]');
+    let autoPrice = null;
+
+    function canEditVideoPrice(record) {
+        return !itemList(record).length && itemDiscountPercent(record) >= 100 && !record.receivable?.billedAt;
+    }
+
+    function updateVideoSuggestion(autoApply) {
+        const seconds = parseVideoSeconds(durationInput.value);
+        const suggested = videoPriceFor(selected.record[2], seconds);
+        const locked = priceInput.disabled;
+        if (autoApply && suggested !== null && !locked &&
+            (priceInput.value === '' || (autoPrice !== null && Number(priceInput.value) === autoPrice))) {
+            priceInput.value = suggested;
+            autoPrice = suggested;
+        }
+        priceStatus.textContent = (suggested === null
+            ? (durationInput.value.trim() ? '沒有符合的價目，請手動報價。' : '')
+            : `${seconds} 秒 · 建議未稅 NT$ ${suggested.toLocaleString('zh-TW')}`)
+            + (locked ? ' 此案由合約、品項或既有請款控制金額。' : '');
+        applyPrice.hidden = locked || suggested === null || (priceInput.value !== '' && Number(priceInput.value) === suggested);
+    }
+
+    function openVideoPricing(record) {
+        videoSection.hidden = !hasVideoPricing(record[2]);
+        const saved = record.videoDuration;
+        autoPrice = saved?.client === record[2] ? saved.autoPrice ?? null : null;
+        durationInput.value = saved?.seconds ?? '';
+        priceInput.value = record[9] ?? '';
+        priceInput.disabled = !canEditVideoPrice(record);
+        if (!videoSection.hidden) updateVideoSuggestion(false);
+    }
+
+    durationInput.addEventListener('input', () => updateVideoSuggestion(true));
+    priceInput.addEventListener('input', () => { autoPrice = null; updateVideoSuggestion(false); });
+    applyPrice.addEventListener('click', () => {
+        const suggested = videoPriceFor(selected.record[2], parseVideoSeconds(durationInput.value));
+        if (suggested === null || priceInput.disabled) return;
+        priceInput.value = suggested;
+        autoPrice = suggested;
+        updateVideoSuggestion(false);
+    });
+
+    function videoPricingChanges(record) {
+        if (videoSection.hidden) return null;
+        const value = durationInput.value.trim();
+        const seconds = parseVideoSeconds(value);
+        if (value && seconds === null) throw new Error('請輸入正整數秒數，或 mm:ss 格式，例如 1:05。');
+        const previous = record.videoDuration;
+        const changedPrice = !priceInput.disabled && priceInput.value !== '' &&
+            (String(record[9] ?? '') === '' || addonNum(record[9]) !== priceInput.valueAsNumber);
+        if (!changedPrice && (previous?.seconds ?? null) === seconds &&
+            (!previous || (previous.autoPrice ?? null) === autoPrice)) return null;
+        return { changedPrice, amount: priceInput.valueAsNumber, metadata: seconds ? { seconds, client: record[2], autoPrice } : null };
+    }
+
     function openCaseDrawer(row) {
         const year = String(curY);
         const record = readBillingCase(year, row);
@@ -97,6 +161,7 @@
         contractButton.textContent = record[25] ? '查看合約 · ' + record[25] + ' →' : '';
         dateInput.value = date;
         statusInput.value = status;
+        openVideoPricing(record);
         amountInput.value = '';
         amountInput.max = amounts.due;
         amountInput.disabled = amounts.due <= 0;
@@ -112,11 +177,21 @@
         const payment = amountInput.valueAsNumber;
         let saved;
         let destination;
+        let video;
+        try { video = videoPricingChanges(original); }
+        catch (error) { showError(error.message); return; }
+        if (video?.changedPrice && hasPayment) {
+            showError('請先儲存報價，再依新餘額登記收款。');
+            return;
+        }
         try {
             const raw = localStorage.getItem(`d_${year}_${row}`);
             const record = JSON.parse(raw) || {};
             if (String(curY) !== year || billingCaseSignature(record) !== billingCaseSignature(original) ||
-                record[24] !== original[24] || record[0] !== original[0]) {
+                record[24] !== original[24] || record[0] !== original[0] ||
+                (video && (record[9] !== original[9] ||
+                    JSON.stringify(record.videoDuration) !== JSON.stringify(original.videoDuration) ||
+                    (video.changedPrice && !canEditVideoPrice(record))))) {
                 showError('案件已更新。請關閉側欄後重新開啟。');
                 return;
             }
@@ -132,6 +207,11 @@
                 }
             }
             saved = hasPayment ? caseWithReceipt(record, payment) : { ...record };
+            if (video) {
+                if (video.metadata) saved.videoDuration = video.metadata;
+                else delete saved.videoDuration;
+                if (video.changedPrice) recalcRowValues(Object.assign(saved, { 9: String(video.amount) }));
+            }
             if (dateInput.value !== date) {
                 const value = dateInput.value;
                 saved[0] = value.slice(0, 7);
@@ -140,7 +220,7 @@
             }
             if (statusInput.value !== status) saved[24] = statusInput.value;
             if (destination) moveStudioCases([{ row, raw, record: saved }], year, destination);
-            else if (hasPayment || saved[5] !== record[5] || saved[24] !== record[24]) setRowData(row, saved);
+            else if (video || hasPayment || saved[5] !== record[5] || saved[24] !== record[24]) setRowData(row, saved);
         } catch {
             showError('變更還沒儲存，請稍後再試。');
             return;
@@ -152,7 +232,7 @@
             return;
         }
         if (document.getElementById('r' + row)) {
-            for (const column of [0, 5, 12, 24]) {
+            for (const column of [0, 5, 9, 12, 24]) {
                 document.getElementById(`r${row}c${column}`).value = saved[column] ?? (column === 24 ? '製' : '');
             }
             calc(row, 0, false);
