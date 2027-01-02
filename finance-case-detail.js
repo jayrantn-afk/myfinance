@@ -83,7 +83,16 @@
     const videoSection = document.createElement('section');
     videoSection.className = 'case-drawer-section';
     videoSection.hidden = true;
-    videoSection.innerHTML = '<h3>影片秒數報價</h3><label for="video-duration">影片秒數</label><input id="video-duration" placeholder="例如 65 或 1:05"><label for="video-price">案件未稅金額（NT$）</label><input id="video-price" type="number" min="0" step="1"><p role="status"></p><button type="button" data-apply-video-price hidden>套用建議價</button>';
+    videoSection.innerHTML = `<style>
+        .video-drawer-fields { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+        .video-drawer-fields input { width:100%;min-width:0;box-sizing:border-box; }
+        .video-drawer-feedback { display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap; }
+        .video-drawer-feedback p { margin:0;color:var(--studio-muted);font-size:12px; }
+        .video-drawer-feedback p:empty { display:none; }
+    </style><h3>影片秒數報價</h3><div class="video-drawer-fields">
+        <div><label for="video-duration">影片秒數</label><input id="video-duration" placeholder="例如 65 或 1:05"></div>
+        <div><label for="video-price">案件未稅金額（NT$）</label><input id="video-price" type="number" min="0" step="1"></div>
+    </div><div class="video-drawer-feedback"><p role="status"></p><button type="button" data-apply-video-price hidden>套用建議價</button></div>`;
     drawer.querySelector('#case-payment-heading').parentElement.before(videoSection);
     const durationInput = videoSection.querySelector('#video-duration');
     const priceInput = videoSection.querySelector('#video-price');

@@ -401,7 +401,7 @@ document.addEventListener('change', event => {
 const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview', 'customers'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'duration-pricing-1';
+const studioAssetVersion = 'duration-pricing-2';
 const studioHomeRoute = studioRoutes.indexOf('overview');
 let studioStarted = false;
 let studioSelected = studioHomeRoute;
@@ -5362,12 +5362,27 @@ function renderVideoPriceSettings(panel) {
     if (panel.querySelector('[data-video-settings]')) return;
     const section = document.createElement('section');
     section.dataset.videoSettings = '';
-    section.innerHTML = '<h2>影片秒數報價</h2><p>填寫未稅金額（NT$）。空白代表該段手動報價。</p>';
+    section.className = 'overview-card video-rate-card';
+    section.innerHTML = `<style>
+        .video-rate-card { padding: 16px; margin-bottom: 14px; }
+        .video-rate-card .overview-card-heading h2 { margin: 0; font-size: 17px; }
+        .video-rate-card .video-rate-note { margin: 5px 0 14px; color: var(--studio-muted); font-size: 12px; }
+        .video-rate-groups { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+        .video-rate-group { min-width: 0; border: 1px solid var(--studio-line); border-radius: var(--studio-control); padding: 12px; background: var(--studio-surface); }
+        .video-rate-group h3 { margin: 0; font-size: 14px; }
+        .video-rate-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 10px 0; }
+        .video-rate-fields label { display: grid; gap: 4px; min-width: 0; color: var(--studio-muted); font-size: 12px; }
+        .video-rate-fields input { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; padding: 5px 8px; text-align: right; color: var(--studio-text); background: var(--studio-hover); border: 1px solid var(--studio-line); border-radius: 8px; font: inherit; font-variant-numeric: tabular-nums; }
+        .video-rate-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+        .video-rate-actions .ct-btn.ct-primary { background: var(--studio-blue-deep); border-color: transparent; color: #fff; }
+        .video-rate-actions [role="status"] { color: var(--studio-muted); font-size: 12px; }
+        @media(max-width: 720px) { .video-rate-groups { grid-template-columns: minmax(0,1fr); } }
+    </style><div class="overview-card-heading"><h2>影片秒數報價</h2></div><p class="video-rate-note">未稅金額（NT$） · 空白區間採手動報價</p><div class="video-rate-groups"></div>`;
     const prices = getVideoPrices();
     for (const client of VIDEO_PRICE_CLIENTS) {
         const form = document.createElement('form');
-        form.style.cssText = 'padding:12px;border:1px solid var(--studio-line);margin-bottom:10px;border-radius:8px';
-        form.innerHTML = `<strong>${client}</strong><div style="display:flex;flex-wrap:wrap;gap:10px;margin-block:8px">${VIDEO_PRICE_LIMITS.map((limit,index)=>`<label style="display:grid;gap:4px">${index ? '超過 '+VIDEO_PRICE_LIMITS[index-1]+' 至 ' : ''}${limit} 秒<input aria-label="${client} ${limit} 秒價格" type="number" min="0" step="1" style="width:130px;max-width:100%"></label>`).join('')}</div><button class="month-btn" type="submit">儲存 ${client} 價目</button><span role="status" style="margin-left:8px"></span>`;
+        form.className = 'video-rate-group';
+        form.innerHTML = `<h3>${client}</h3><div class="video-rate-fields">${VIDEO_PRICE_LIMITS.map((limit,index)=>`<label>${index ? (VIDEO_PRICE_LIMITS[index-1]+1)+'–'+limit+' 秒' : '30 秒以內'}<input aria-label="${client} ${limit} 秒價格" type="number" min="0" step="1" placeholder="—"></label>`).join('')}</div><div class="video-rate-actions"><span role="status"></span><button class="ct-btn ct-primary" aria-label="儲存 ${client} 價目" type="submit">儲存價目</button></div>`;
         const fields = [...form.querySelectorAll('input')];
         fields.forEach((input,index) => { input.value = prices[client]?.[index] ?? ''; });
         form.onsubmit = event => {
@@ -5382,7 +5397,7 @@ function renderVideoPriceSettings(panel) {
                 status.textContent = '已儲存';
             } catch { status.textContent = '無法儲存，請稍後再試。'; }
         };
-        section.append(form);
+        section.querySelector('.video-rate-groups').append(form);
     }
     panel.prepend(section);
 }
