@@ -1,0 +1,31 @@
+<section class="page-content" data-studio-panel="customers" aria-label="客戶代碼">
+    <style>
+        [data-studio-panel="customers"] { overflow: auto; }
+        .client-code-tables { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+        .client-code-tables section { padding: 12px; }
+        .client-code-tables h2 { margin: 0 0 8px; font-size: 17px; }
+        .client-code-tables table { width: 100%; table-layout: auto; font-size: 13px; }
+        .client-code-tables td { padding: 4px; }
+        .client-code-tables .month-btn { padding: 5px 8px; white-space: nowrap; }
+        .client-code-dialog { box-sizing: border-box; width: min(390px,calc(100% - 24px)); padding: 18px; border: 1px solid var(--studio-line); border-radius: 12px; }
+        .client-code-dialog label { display: grid; gap: 4px; margin-block: 10px; }
+        .client-code-dialog input { min-height: 36px; padding: 5px 8px; border: 1px solid var(--studio-line); }
+        .client-code-dialog::backdrop { background: #0005; }
+        @media (max-width: 900px) { .client-code-tables { grid-template-columns: 1fr; } }
+    </style>
+    <p>代碼區分大小寫。變更適用於之後的輸入。</p>
+    <div class="client-code-tables">
+        <section class="white-card"><h2>大寫 A–Z</h2><table><thead><tr><th>代碼</th><th>案件編號帶入</th><th>客戶欄帶入</th><th>操作</th></tr></thead><tbody data-code-list="upper"></tbody></table></section>
+        <section class="white-card"><h2>小寫 a–z</h2><table><thead><tr><th>代碼</th><th>案件編號帶入</th><th>客戶欄帶入</th><th>操作</th></tr></thead><tbody data-code-list="lower"></tbody></table></section>
+    </div>
+    <dialog class="client-code-dialog" aria-labelledby="client-code-title">
+        <form>
+            <h2 id="client-code-title">編輯客戶代碼</h2>
+            <label>英文代碼<input name="code" maxlength="1" pattern="[A-Za-z]" required></label>
+            <label>客戶名稱<input name="client" required></label>
+            <p role="alert"></p>
+            <button type="button" class="month-btn" data-cancel>取消</button>
+            <button type="submit" class="month-btn">儲存</button>
+        </form>
+    </dialog>
+</section>

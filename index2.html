@@ -1189,6 +1189,7 @@
 
             <button type="button" class="app-nav-item" data-studio-route="7" onclick="switchSlide(7, this)" title="報價單"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20H4V4h16v8m-4 1 4 4m-6 3 5-5 2 2-5 5h-2zM8 8h8M8 12h4"/></svg></span><span class="nav-label">報價單</span></button>
             <button type="button" class="app-nav-item" data-studio-route="8" onclick="switchSlide(8, this)" title="合約"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 5 2-2 2 2h4"/></svg></span><span class="nav-label">合約</span></button>
+            <button type="button" class="app-nav-item" data-studio-route="10" onclick="switchSlide(10, this)" title="客戶代碼"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="9" r="2"/><path d="M8 16a4 4 0 0 1 8 0"/></svg></span><span class="nav-label">客戶代碼</span></button>
         </nav>
         <div class="app-sidebar-footer">
             <button type="button" class="app-sidebar-btn firebase" id="cloudSaveBtn" onclick="cloudSync('SAVE')" title="搬家至 Firebase"><span class="nav-icon"><svg class="studio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg></span><span class="nav-label">搬家至 Firebase</span></button>
@@ -1250,7 +1251,7 @@
 
     </div>
 </div>
-<script src="finance-core.js?v=billing-defaults-1"></script>
+<script src="finance-core.js?v=client-codes-1"></script>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -1324,6 +1325,7 @@
         try {
             const snapshot = await getDoc(doc(getProjectArchiveDb(), 'codeRegistry', 'map'));
             if (snapshot.exists()) window.pmCodeMap = snapshot.data() || {};
+            renderClientCodes();
         } catch (error) {
             console.warn('舊客戶代號對照表讀取失敗', error);
         }

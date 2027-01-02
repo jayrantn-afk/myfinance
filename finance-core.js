@@ -398,10 +398,10 @@ document.addEventListener('change', event => {
     } else if (value !== curY) changeYear(value);
 });
 
-const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview'];
+const studioRoutes = ['cases', null, 'monthly', 'billing', 'invoices', 'analytics', null, 'quotation', 'contracts', 'overview', 'customers'];
 const studioFragments = new Map();
 const studioAssets = new Map();
-const studioAssetVersion = 'billing-defaults-1';
+const studioAssetVersion = 'client-codes-1';
 const studioHomeRoute = studioRoutes.indexOf('overview');
 let studioStarted = false;
 let studioSelected = studioHomeRoute;
@@ -516,7 +516,8 @@ const studioRenderers = [
         await studioAsset(`finance-overview.js?v=${studioAssetVersion}`);
         const panel = document.querySelector('[data-studio-panel="overview"]');
         if (panel && !panel.hidden) window.renderStudioOverview();
-    }
+    },
+    renderClientCodes
 ];
 
 function studioRouteFromUrl() {
@@ -3986,30 +3987,8 @@ function calc(r, c, save=true) {
         let vRaw = g(1).trim();
         let firstChar = vRaw.charAt(0);
 
-        if (firstChar && /[A-Za-z]/.test(firstChar) && firstChar !== 'Z' && firstChar !== 'z') {
-            
-            let registryHit = window.pmCodeMap && window.pmCodeMap[firstChar];
-            let clientName = registryHit || null;
-
-            if (!registryHit) {
-                clientName = {
-                    'A': '小花宇宙', 'B': '醫敏家', 'C': '欣榮鑫', 'D': '海沃',
-                    'E': '博通科技', 'F': '易裝修', 'G': '永騰', 'H': '保羅醫師',
-                    'I': '有朗蘊', 'J': '徐仙梅', 'K': '游秉諭', 'L': '瑞迪健康',
-                    'M': '中信', 'N': '日幸', 'O': '董鎮綱'
-                }[firstChar];
-
-                for(let i = rc - 1; i >= 0; i--) { 
-                    let d = JSON.parse(localStorage.getItem(`d_${curY}_${i}`)) || {};
-                    let existingId = (d[1] || "").trim();
-                    let existingClient = (d[2] || "").trim();
-                    
-                    if (existingId.charAt(0) === firstChar && existingClient !== "") {
-                        clientName = existingClient;
-                        break;
-                    }
-                }
-            }
+        if (/^[A-Za-z]$/.test(firstChar)) {
+            const clientName = resolveClientCode(firstChar);
 
             if (clientName) {
                 s(2, clientName);
@@ -4021,13 +4000,9 @@ function calc(r, c, save=true) {
 
     if(c === 2) {
         let v = g(2).trim();
-        let shortcuts = {
-            'a': '小花',
-            'A': '小花'
-        };
-        
-        if (shortcuts[v]) {
-            s(2, shortcuts[v]); 
+        const client = /^[A-Za-z]$/.test(v) ? resolveClientCode(v, true) : '';
+        if (client) {
+            s(2, client);
             let dd = document.getElementById('mainVipDropdown');
             if (dd) dd.style.display = 'none';
         }
@@ -5249,3 +5224,107 @@ applyTheme(curY);
 document.getElementById('appSidebar').classList.toggle('collapsed', localStorage.getItem('vB_SidebarCollapsed') === '1');
 renderYearList();
 
+
+const CLIENT_CODE_KEY = 'vB_ClientCodes';
+const CLIENT_CODE_DEFAULTS = {
+    A: '小花宇宙', B: '醫敏家', C: '欣榮鑫', D: '海沃', E: '博通科技',
+    F: '易裝修', G: '永騰', H: '保羅醫師', I: '有朗蘊', J: '徐仙梅',
+    K: '游秉諭', L: '瑞迪健康', M: '中信', N: '日幸', O: '草菴行銷'
+};
+
+function readClientCodeEdits() {
+    try { return JSON.parse(localStorage.getItem(CLIENT_CODE_KEY)) || {}; }
+    catch { return {}; }
+}
+
+function lookupClientCode(code, edits, history, inCustomerField = false) {
+    if (Object.hasOwn(edits, code)) return edits[code] || '';
+    if (code === 'O') return CLIENT_CODE_DEFAULTS.O;
+    if (inCustomerField && (code === 'A' || code === 'a')) return '小花';
+    if (code === 'Z' || code === 'z') return '';
+    return window.pmCodeMap?.[code] || history[code] || CLIENT_CODE_DEFAULTS[code] || '';
+}
+
+function clientCodeHistory() {
+    const history = Object.create(null);
+    const count = Number(localStorage.getItem(`rowCount_${curY}`)) || 65;
+    for (let index = count - 1; index >= 0; index--) {
+        const record = getRowData(index);
+        const code = String(record[1] || '').trim().charAt(0);
+        const client = String(record[2] || '').trim();
+        if (client && /^[A-Za-z]$/.test(code) && !Object.hasOwn(history, code)) history[code] = client;
+    }
+    return history;
+}
+
+function resolveClientCode(code, inCustomerField = false) {
+    const edits = readClientCodeEdits();
+    if (Object.hasOwn(edits, code) || code === 'O' || window.pmCodeMap?.[code] ||
+        code === 'Z' || code === 'z' || (inCustomerField && /^[Aa]$/.test(code))) {
+        return lookupClientCode(code, edits, {}, inCustomerField);
+    }
+    return lookupClientCode(code, edits, clientCodeHistory(), inCustomerField);
+}
+
+function renderClientCodes() {
+    const panel = document.querySelector('[data-studio-panel="customers"]:not([hidden])');
+    if (!panel) return;
+    const edits = readClientCodeEdits();
+    const history = clientCodeHistory();
+    const dialog = panel.querySelector('dialog');
+    const form = dialog.querySelector('form');
+    const codeInput = form.elements.namedItem('code');
+    const nameInput = form.elements.namedItem('client');
+    const error = form.querySelector('[role="alert"]');
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    for (const [kind, codes] of [['upper', alphabet], ['lower', alphabet.toLowerCase()]]) {
+        const body = panel.querySelector(`[data-code-list="${kind}"]`);
+        body.replaceChildren(...[...codes].map(code => {
+            const row = document.createElement('tr');
+            const idClient = lookupClientCode(code, edits, history);
+            const directClient = lookupClientCode(code, edits, history, true);
+            for (const value of [code, idClient || '未設定', directClient || '未設定']) {
+                row.insertCell().textContent = value;
+            }
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = '編輯';
+            button.setAttribute('aria-label', '編輯代碼 ' + code);
+            button.className = 'month-btn';
+            button.onclick = () => {
+                form.dataset.original = code;
+                codeInput.value = code;
+                nameInput.value = idClient || directClient;
+                error.textContent = '';
+                dialog.showModal();
+                nameInput.focus();
+            };
+            row.insertCell().append(button);
+            return row;
+        }));
+    }
+    form.querySelector('[data-cancel]').onclick = () => dialog.close();
+    form.onsubmit = event => {
+        event.preventDefault();
+        const code = codeInput.value.trim();
+        const original = form.dataset.original;
+        const name = nameInput.value.trim();
+        if (!/^[A-Za-z]$/.test(code) || !name) {
+            error.textContent = '請輸入一個英文字母和客戶名稱。';
+            return;
+        }
+        const latest = readClientCodeEdits();
+        if (code !== original && (lookupClientCode(code, latest, history) || lookupClientCode(code, latest, history, true))) {
+            error.textContent = '這個代碼已對應其他設定，請選用未設定的代碼。';
+            return;
+        }
+        if (code !== original) latest[original] = null;
+        latest[code] = name;
+        try { localStorage.setItem(CLIENT_CODE_KEY, JSON.stringify(latest)); }
+        catch { error.textContent = '無法儲存，請確認瀏覽器儲存空間後再試。'; return; }
+        dialog.close();
+        renderClientCodes();
+        panel.querySelector(`button[aria-label="編輯代碼 ${code}"]`)?.focus();
+        qtToast('已儲存客戶代碼');
+    };
+}
